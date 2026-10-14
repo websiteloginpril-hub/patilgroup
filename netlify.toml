@@ -28,10 +28,84 @@
   status = 200
   force = true
 
+# PDM / PDC URL Normalization (Case-Insensitive & Aliases)
+[[redirects]]
+  from = "/pdc"
+  to = "/PDC"
+  status = 301
+
+[[redirects]]
+  from = "/pdc/*"
+  to = "/PDC/:splat"
+  status = 301
+
+[[redirects]]
+  from = "/pdm"
+  to = "/PDC"
+  status = 301
+
+[[redirects]]
+  from = "/pdm/*"
+  to = "/PDC/:splat"
+  status = 301
+
+[[redirects]]
+  from = "/PDM"
+  to = "/PDC"
+  status = 301
+
+[[redirects]]
+  from = "/PDM/*"
+  to = "/PDC/:splat"
+  status = 301
+
+# PDM / PDC System Proxy Rewrites to Vercel
+[[redirects]]
+  from = "/PDC"
+  to = "https://pdm-portel.vercel.app/"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/PDC/*"
+  to = "https://pdm-portel.vercel.app/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/css/*"
+  to = "https://pdm-portel.vercel.app/css/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/js/*"
+  to = "https://pdm-portel.vercel.app/js/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/vendor/*"
+  to = "https://pdm-portel.vercel.app/vendor/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/assets/*"
+  to = "https://pdm-portel.vercel.app/assets/:splat"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/api/chat"
   to = "/.netlify/functions/chat"
   status = 200
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://pdm-portel.vercel.app/api/:splat"
+  status = 200
+  force = true
 
 # ========================================
 # VIDEO FILES - Long cache with byte-range support

@@ -1,2 +1,21 @@
+# CRM System Proxy
 /crm    https://patilgroup-crm-5e5z.vercel.app/    200!
 /crm/*    https://patilgroup-crm-5e5z.vercel.app/:splat    200!
+
+# PDM / PDC Portal URL Normalization (Case-Insensitive & Aliases)
+/pdc    /PDC    301
+/pdc/*    /PDC/:splat    301
+/pdm    /PDC    301
+/pdm/*    /PDC/:splat    301
+/PDM    /PDC    301
+/PDM/*    /PDC/:splat    301
+
+# PDM / PDC System Proxy Rewrites to Vercel
+/PDC    https://pdm-portel.vercel.app/    200!
+/PDC/*    https://pdm-portel.vercel.app/:splat    200!
+/css/*    https://pdm-portel.vercel.app/css/:splat    200!
+/js/*    https://pdm-portel.vercel.app/js/:splat    200!
+/vendor/*    https://pdm-portel.vercel.app/vendor/:splat    200!
+/assets/*    https://pdm-portel.vercel.app/assets/:splat    200!
+/api/chat    /.netlify/functions/chat    200
+/api/*    https://pdm-portel.vercel.app/api/:splat    200!
