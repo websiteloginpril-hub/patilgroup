@@ -7,14 +7,30 @@ import { usePathname } from "next/navigation";
  * PatilGroupChatWidget
  * ---------------------
  * Floating chat widget backed by the /api/chat route.
- * - Calls Next.js /api/chat which uses TF-IDF retrieval over 107 real website chunks
- * - Returns { answer, sources } — no direct browser-to-Groq calls
- * - Keeps full streaming-like UX with typing indicator while waiting
+ * - Calls Next.js /api/chat which uses TF-IDF retrieval over 120+ real website chunks
+ * - Returns { answer, sources, showApplyForm, prefilledPosition }
+ * - Embedded Career Application Form when questions are related to HR, careers, jobs or vacancies
+ * - Answers common, general, and pleasantry questions intelligently
+ * - Submits both chatbot conversation logs and career applications to Netlify
  */
 
 const BOT_NAME = "Patil Group Assistant";
 const FONT_IMPORT_ID = "patil-chat-fonts";
 const API_URL = "/api/chat";
+
+// Clean UTF-8 double-encoding artifacts (â€™, â€œ, etc.)
+export function cleanEncoding(str: string): string {
+  if (!str) return "";
+  return str
+    .replace(/â€™/g, "'")
+    .replace(/â€œ/g, '"')
+    .replace(/â€\x9d/g, '"')
+    .replace(/â€“/g, "-")
+    .replace(/â€”/g, "-")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, "-");
+}
 
 // ---- types ----
 interface Source {
@@ -27,6 +43,8 @@ interface Message {
   role: "user" | "assistant";
   content: string;
   sources?: Source[];
+  showApplyForm?: boolean;
+  prefilledPosition?: string;
 }
 
 type Status = "connected" | "thinking" | "error";
@@ -151,7 +169,8 @@ function parseInlineFormatting(text: string): React.ReactNode {
   return parts;
 }
 
-function formatContent(text: string) {
+function formatContent(rawText: string) {
+  const text = cleanEncoding(rawText);
   const blocks = text.split(/```/g);
   return blocks.map((block, idx) => {
     if (idx % 2 === 1) {
@@ -198,7 +217,7 @@ function formatContent(text: string) {
           if (headerMatch) {
             const level = headerMatch[1].length;
             const headerText = headerMatch[2];
-            const fontSize = level === 1 ? 16 : level === 2 ? 15 : 14;
+            const fontSize = level === 1 ? 15.5 : level === 2 ? 14.5 : 13.5;
             return (
               <div
                 key={lineIdx}
@@ -206,7 +225,7 @@ function formatContent(text: string) {
                   fontWeight: 700,
                   fontSize,
                   color: "#8C2622",
-                  marginTop: level <= 2 ? 8 : 4,
+                  marginTop: level <= 2 ? 6 : 4,
                   marginBottom: 2,
                   lineHeight: 1.3,
                 }}
@@ -233,14 +252,14 @@ function formatContent(text: string) {
                   display: "flex",
                   alignItems: "flex-start",
                   gap: 6,
-                  paddingLeft: 8,
+                  paddingLeft: 6,
                   marginTop: 2,
                 }}
               >
                 <span
                   style={{
                     color: "#F0A527",
-                    fontSize: isNumbered ? 13 : 14,
+                    fontSize: isNumbered ? 12.5 : 14,
                     fontWeight: isNumbered ? 700 : 400,
                     lineHeight: "18px",
                     flexShrink: 0,
@@ -264,7 +283,7 @@ function formatContent(text: string) {
   });
 }
 
-// ---- Netlify Form submission helper ----
+// ---- Netlify Form submission helper for chatbot response logging ----
 async function submitChatbotResponseToNetlify(data: {
   conversationId: string;
   userMessage: string;
@@ -283,8 +302,8 @@ async function submitChatbotResponseToNetlify(data: {
       "form-name": "chatbot-response",
       "bot-field": "",
       conversation_id: data.conversationId,
-      user_message: data.userMessage,
-      bot_response: data.botResponse,
+      user_message: cleanEncoding(data.userMessage),
+      bot_response: cleanEncoding(data.botResponse),
       sources: formattedSources,
       page_url: data.pageUrl,
       status: data.status,
@@ -301,6 +320,448 @@ async function submitChatbotResponseToNetlify(data: {
   }
 }
 
+// ---- Inline Career Apply Form Component ----
+interface InlineCareerApplyFormProps {
+  prefilledPosition?: string;
+  onSubmitted?: () => void;
+}
+
+function InlineCareerApplyForm({ prefilledPosition, onSubmitted }: InlineCareerApplyFormProps) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [designation, setDesignation] = useState(prefilledPosition || "");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const validateFile = (file: File): string | null => {
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    const allowedTypes = [
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ];
+    const allowedExtensions = [".pdf", ".doc", ".docx"];
+    const ext = "." + (file.name.split(".").pop() || "").toLowerCase();
+
+    if (file.size > maxSize) {
+      return "File size must be less than 10MB.";
+    }
+    if (!allowedTypes.includes(file.type) && !allowedExtensions.includes(ext)) {
+      return "Please upload a PDF, DOC, or DOCX file.";
+    }
+    return null;
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setSelectedFile(null);
+      setFileError(null);
+      return;
+    }
+    const err = validateFile(file);
+    if (err) {
+      setFileError(err);
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    } else {
+      setFileError(null);
+      setSelectedFile(file);
+    }
+  };
+
+  const handleRemoveFile = () => {
+    setSelectedFile(null);
+    setFileError(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitError(null);
+
+    if (!name.trim()) {
+      setSubmitError("Please enter your name.");
+      return;
+    }
+    if (!email.trim() || !/\S+@\S+\.\S+/.test(email)) {
+      setSubmitError("Please enter a valid email address.");
+      return;
+    }
+    if (!phone.trim()) {
+      setSubmitError("Please enter your phone number.");
+      return;
+    }
+    if (!designation.trim()) {
+      setSubmitError("Please enter the designation you are applying for.");
+      return;
+    }
+    if (!selectedFile) {
+      setSubmitError("Please upload your resume (PDF, DOC, or DOCX).");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("form-name", "career-application");
+      formData.append("name", name.trim());
+      formData.append("first-name", name.trim().split(" ")[0] || name.trim());
+      formData.append("last-name", name.trim().split(" ").slice(1).join(" ") || "-");
+      formData.append("email", email.trim());
+      formData.append("phone", phone.trim());
+      formData.append("position", designation.trim());
+      formData.append("resume", selectedFile);
+      formData.append("source", "chatbot-widget");
+      formData.append("timestamp", new Date().toISOString());
+
+      // Submit via POST to root (for Netlify) and backup to /api/career-apply
+      try {
+        await fetch("/", {
+          method: "POST",
+          body: formData,
+        });
+      } catch (err) {
+        // Fallback to API route if local or fetch root is unavailable
+        await fetch("/api/career-apply", {
+          method: "POST",
+          body: formData,
+        }).catch(() => {});
+      }
+
+      setIsSubmitted(true);
+      if (onSubmitted) onSubmitted();
+    } catch (err: any) {
+      setSubmitError("Failed to submit. Please try again or email careers@patilgroup.com");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (isSubmitted) {
+    return (
+      <div
+        style={{
+          marginTop: 10,
+          background: "#F4FAF5",
+          border: "1.5px solid #86EFAC",
+          borderRadius: 12,
+          padding: "12px 14px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 6,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 7, color: "#166534", fontWeight: 700, fontSize: 13 }}>
+          <span style={{ fontSize: 14, background: "#DCFCE7", borderRadius: "50%", width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center" }}>✓</span>
+          Application Submitted Successfully!
+        </div>
+        <p style={{ fontSize: 12, color: "#1F2937", margin: "2px 0 0", lineHeight: 1.45 }}>
+          Thank you, <strong>{name}</strong>! We have received your application for <strong>{designation}</strong> along with your resume (<em>{selectedFile?.name}</em>).
+        </p>
+        <p style={{ fontSize: 11.5, color: "#4B5563", margin: "2px 0 0", lineHeight: 1.4 }}>
+          Our HR team will review your application and contact you at <strong>{email}</strong> within 5–7 business days.
+        </p>
+        <div style={{ marginTop: 6, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <a
+            href="mailto:careers@patilgroup.com"
+            style={{ fontSize: 11, color: "#8C2622", textDecoration: "underline", fontWeight: 600 }}
+          >
+            careers@patilgroup.com
+          </a>
+          <button
+            type="button"
+            onClick={() => {
+              setIsSubmitted(false);
+              setName("");
+              setEmail("");
+              setPhone("");
+              setDesignation("");
+              setSelectedFile(null);
+            }}
+            style={{
+              background: "none",
+              border: "none",
+              color: "#6B7280",
+              fontSize: 11,
+              textDecoration: "underline",
+              cursor: "pointer",
+              padding: 0,
+            }}
+          >
+            Submit Another Application
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      style={{
+        marginTop: 10,
+        background: "#FFFFFF",
+        border: "1.5px solid #E6D8CA",
+        borderRadius: 12,
+        padding: "12px 13px",
+        boxShadow: "0 3px 10px rgba(110,27,24,0.06)",
+        display: "flex",
+        flexDirection: "column",
+        gap: 8,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#8C2622", fontWeight: 700, fontSize: 13 }}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+          <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+        </svg>
+        <span>Patil Group Job Application</span>
+      </div>
+      <p style={{ fontSize: 11.5, color: "#6B5E55", margin: 0, lineHeight: 1.35 }}>
+        If you want to apply for a job, please upload your resume and enter your details below:
+      </p>
+
+      {/* Name */}
+      <div>
+        <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#4A3E36", marginBottom: 2 }}>
+          Name *
+        </label>
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Your full name"
+          required
+          disabled={isSubmitting}
+          style={{
+            width: "100%",
+            padding: "6px 9px",
+            fontSize: 12,
+            border: "1.2px solid #D6C7B8",
+            borderRadius: 6,
+            background: "#FAF7F2",
+            color: "#2B231F",
+            boxSizing: "border-box",
+            outline: "none",
+          }}
+        />
+      </div>
+
+      {/* Mail ID */}
+      <div>
+        <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#4A3E36", marginBottom: 2 }}>
+          Mail ID (Email) *
+        </label>
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="name@example.com"
+          required
+          disabled={isSubmitting}
+          style={{
+            width: "100%",
+            padding: "6px 9px",
+            fontSize: 12,
+            border: "1.2px solid #D6C7B8",
+            borderRadius: 6,
+            background: "#FAF7F2",
+            color: "#2B231F",
+            boxSizing: "border-box",
+            outline: "none",
+          }}
+        />
+      </div>
+
+      {/* Phone */}
+      <div>
+        <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#4A3E36", marginBottom: 2 }}>
+          Phone Number *
+        </label>
+        <input
+          type="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="+91 98765 43210"
+          required
+          disabled={isSubmitting}
+          style={{
+            width: "100%",
+            padding: "6px 9px",
+            fontSize: 12,
+            border: "1.2px solid #D6C7B8",
+            borderRadius: 6,
+            background: "#FAF7F2",
+            color: "#2B231F",
+            boxSizing: "border-box",
+            outline: "none",
+          }}
+        />
+      </div>
+
+      {/* Designation to applying */}
+      <div>
+        <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#4A3E36", marginBottom: 2 }}>
+          Designation to applying *
+        </label>
+        <input
+          type="text"
+          value={designation}
+          onChange={(e) => setDesignation(e.target.value)}
+          placeholder="e.g. Quality Engineer, Civil Engineer, Plant Operator"
+          required
+          disabled={isSubmitting}
+          style={{
+            width: "100%",
+            padding: "6px 9px",
+            fontSize: 12,
+            border: "1.2px solid #D6C7B8",
+            borderRadius: 6,
+            background: "#FAF7F2",
+            color: "#2B231F",
+            boxSizing: "border-box",
+            outline: "none",
+          }}
+        />
+      </div>
+
+      {/* Upload resume option */}
+      <div>
+        <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#4A3E36", marginBottom: 2 }}>
+          Upload Resume Option (PDF, DOC, DOCX - max 10MB) *
+        </label>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          onChange={handleFileChange}
+          style={{ display: "none" }}
+          id="chat-resume-upload-input"
+          disabled={isSubmitting}
+        />
+
+        {!selectedFile ? (
+          <label
+            htmlFor="chat-resume-upload-input"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              padding: "7px 10px",
+              background: "#FBF7F0",
+              border: "1.5px dashed #D4A373",
+              borderRadius: 7,
+              cursor: isSubmitting ? "not-allowed" : "pointer",
+              color: "#8C2622",
+              fontSize: 11.5,
+              fontWeight: 600,
+              transition: "background 0.15s ease",
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            Choose Resume / CV File
+          </label>
+        ) : (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: "5px 9px",
+              background: "#F1F8F4",
+              border: "1px solid #86EFAC",
+              borderRadius: 7,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 6, overflow: "hidden" }}>
+              <span style={{ color: "#166534", fontSize: 13 }}>📄</span>
+              <div style={{ overflow: "hidden" }}>
+                <div style={{ fontSize: 11, fontWeight: 600, color: "#166534", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 180 }}>
+                  {selectedFile.name}
+                </div>
+                <div style={{ fontSize: 9.5, color: "#6B7280" }}>
+                  {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleRemoveFile}
+              disabled={isSubmitting}
+              style={{
+                background: "none",
+                border: "none",
+                color: "#DC2626",
+                fontSize: 12,
+                cursor: "pointer",
+                padding: "2px 4px",
+                fontWeight: 700,
+              }}
+              title="Remove file"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {fileError && (
+          <div style={{ fontSize: 10.5, color: "#DC2626", marginTop: 2 }}>
+            {fileError}
+          </div>
+        )}
+      </div>
+
+      {submitError && (
+        <div style={{ fontSize: 11, color: "#DC2626", background: "#FEF2F2", padding: "4px 8px", borderRadius: 5 }}>
+          {submitError}
+        </div>
+      )}
+
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        style={{
+          marginTop: 2,
+          padding: "7px 14px",
+          background: isSubmitting
+            ? "#D1C7BD"
+            : "linear-gradient(135deg, #F0A527, #D9860F)",
+          color: isSubmitting ? "#6E6258" : "#2E1404",
+          border: "none",
+          borderRadius: 999,
+          fontWeight: 700,
+          fontSize: 12,
+          cursor: isSubmitting ? "not-allowed" : "pointer",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 6,
+          boxShadow: isSubmitting ? "none" : "0 3px 8px rgba(217,134,15,0.35)",
+          transition: "opacity 0.15s ease",
+        }}
+      >
+        {isSubmitting ? "Submitting application..." : "Submit Application"}
+      </button>
+
+      <div style={{ textAlign: "center", fontSize: 10, color: "#7A6E65", marginTop: 1 }}>
+        Direct HR: <a href="mailto:careers@patilgroup.com" style={{ color: "#8C2622", textDecoration: "underline", fontWeight: 600 }}>careers@patilgroup.com</a>
+      </div>
+    </form>
+  );
+}
+
 export default function PatilGroupChatWidget() {
   useFonts();
   const pathname = usePathname();
@@ -315,7 +776,7 @@ export default function PatilGroupChatWidget() {
       id: "m0",
       role: "assistant",
       content:
-        "Hi! I am the Patil Group AI Assistant. Ask me anything about our products, projects, track systems, or company.",
+        "Hi! I am the Patil Group AI Assistant. Ask me anything about our products, projects, track systems, plants, or career opportunities.",
     },
   ]);
   const [input, setInput] = useState("");
@@ -324,11 +785,15 @@ export default function PatilGroupChatWidget() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Auto-scroll when messages update
-  useEffect(() => {
+  const scrollToBottom = useCallback(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages, status, open]);
+  }, []);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, status, open, scrollToBottom]);
 
   // Track chat widget open in Google Analytics
   useEffect(() => {
@@ -389,12 +854,29 @@ export default function PatilGroupChatWidget() {
         throw new Error(data.error || `Server error (${res.status})`);
       }
 
-      const { answer, sources } = data as { answer: string; sources?: Source[] };
+      const { answer, sources, showApplyForm, prefilledPosition } = data as {
+        answer: string;
+        sources?: Source[];
+        showApplyForm?: boolean;
+        prefilledPosition?: string;
+      };
+
+      // Detect if either API marked showApplyForm or query/response is career-related
+      const isCareerRelated =
+        Boolean(showApplyForm) ||
+        /\b(apply for (a )?job|upload your resume|careers@patilgroup\.com|job application form)\b/i.test(answer) ||
+        /\b(job|career|careers|vacancy|vacancies|hiring|opening|apply|application|resume|cv|recruitment|job milega|how to contact hr)\b/i.test(text);
 
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantId
-            ? { ...m, content: answer, sources: sources || [] }
+            ? {
+                ...m,
+                content: cleanEncoding(answer),
+                sources: sources || [],
+                showApplyForm: isCareerRelated,
+                prefilledPosition: prefilledPosition || "",
+              }
             : m
         )
       );
@@ -460,7 +942,7 @@ export default function PatilGroupChatWidget() {
         id: crypto.randomUUID(),
         role: "assistant",
         content:
-          "Hi! I am the Patil Group AI Assistant. Ask me anything about our products, projects, track systems, or company.",
+          "Hi! I am the Patil Group AI Assistant. Ask me anything about our products, projects, track systems, plants, or career opportunities.",
       },
     ]);
     setStatus("connected");
@@ -469,7 +951,7 @@ export default function PatilGroupChatWidget() {
 
   return (
     <>
-      {/* Hidden HTML form for Netlify Form detection */}
+      {/* Hidden HTML forms for Netlify Form detection */}
       <form name="chatbot-response" data-netlify="true" data-netlify-honeypot="bot-field" hidden aria-hidden="true">
         <input type="hidden" name="form-name" value="chatbot-response" />
         <input type="text" name="bot-field" />
@@ -481,6 +963,21 @@ export default function PatilGroupChatWidget() {
         <input type="text" name="status" />
         <input type="text" name="timestamp" />
       </form>
+
+      <form name="career-application" data-netlify="true" data-netlify-honeypot="bot-field" hidden aria-hidden="true" encType="multipart/form-data">
+        <input type="hidden" name="form-name" value="career-application" />
+        <input type="text" name="bot-field" />
+        <input type="text" name="name" />
+        <input type="text" name="first-name" />
+        <input type="text" name="last-name" />
+        <input type="email" name="email" />
+        <input type="tel" name="phone" />
+        <input type="text" name="position" />
+        <input type="file" name="resume" />
+        <input type="text" name="source" />
+        <input type="text" name="timestamp" />
+      </form>
+
       <style>{`
         @keyframes p-dot {
           0%,100% { opacity: .25; transform: translateY(0); }
@@ -493,7 +990,7 @@ export default function PatilGroupChatWidget() {
           flex: 1;
           overflow-y: auto;
           overflow-x: hidden;
-          padding: 16px 14px 8px;
+          padding: 14px 12px 8px;
           display: flex;
           flex-direction: column;
           gap: 10px;
@@ -541,9 +1038,10 @@ export default function PatilGroupChatWidget() {
               boxShadow: "0 24px 60px rgba(110,27,24,0.22), 0 4px 16px rgba(0,0,0,0.10)",
               display: "flex",
               flexDirection: "column",
-              width: 370,
-              height: 500,
-              maxHeight: "calc(100vh - 140px)",
+              width: 390,
+              maxWidth: "calc(100vw - 32px)",
+              height: 560,
+              maxHeight: "calc(100vh - 100px)",
               minHeight: 0,
             }}
           >
@@ -663,21 +1161,22 @@ export default function PatilGroupChatWidget() {
                 const isUser = m.role === "user";
                 const isLastBot = !isUser && idx === messages.length - 1;
                 const isTyping = isLastBot && status === "thinking" && m.content === "";
+                const shouldShowApplyForm = !isUser && !isTyping && Boolean(m.showApplyForm);
 
                 return (
                   <div
                     key={m.id}
                     style={{ display: "flex", justifyContent: isUser ? "flex-end" : "flex-start" }}
                   >
-                    <div style={{ maxWidth: "82%" }}>
+                    <div style={{ maxWidth: shouldShowApplyForm ? "96%" : "84%" }}>
                       <div
                         style={{
                           background: isUser ? "linear-gradient(135deg, #F0A527, #D9860F)" : "#EDEAE6",
                           color: isUser ? "#3A1C08" : "#2B231F",
-                          padding: "10px 14px",
+                          padding: "10px 13px",
                           borderRadius: isUser ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
-                          fontSize: 13.5,
-                          lineHeight: 1.6,
+                          fontSize: 13,
+                          lineHeight: 1.55,
                           whiteSpace: "pre-wrap",
                           wordBreak: "break-word",
                           fontWeight: isUser ? 500 : 400,
@@ -704,6 +1203,28 @@ export default function PatilGroupChatWidget() {
                         )}
                       </div>
 
+                      {/* Career Application Form displayed inline if requested */}
+                      {shouldShowApplyForm && (
+                        <InlineCareerApplyForm
+                          prefilledPosition={m.prefilledPosition}
+                          onSubmitted={scrollToBottom}
+                        />
+                      )}
+
+                      {/* Sources if present */}
+                      {!isUser && !isTyping && m.sources && m.sources.length > 0 && !shouldShowApplyForm && (
+                        <div className="pchat-source">
+                          Sources:{" "}
+                          {m.sources.map((s, sIdx) => (
+                            <span key={sIdx}>
+                              <a href={s.source} target="_blank" rel="noopener noreferrer">
+                                {s.title}
+                              </a>
+                              {sIdx < (m.sources?.length || 0) - 1 ? ", " : ""}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -720,7 +1241,7 @@ export default function PatilGroupChatWidget() {
                   background: "#FFFFFF",
                   border: "1.5px solid #EFE3D6",
                   borderRadius: 999,
-                  padding: "4px 6px 4px 16px",
+                  padding: "4px 6px 4px 14px",
                 }}
               >
                 <textarea
@@ -730,14 +1251,14 @@ export default function PatilGroupChatWidget() {
                   onChange={(e) => { setInput(e.target.value); resizeTextarea(); }}
                   onKeyDown={handleKeyDown}
                   rows={1}
-                  placeholder="Ask about Patil Group…"
+                  placeholder="Ask about products, plants, or jobs…"
                   style={{
                     flex: 1,
                     resize: "none",
                     border: "none",
                     background: "transparent",
                     fontFamily: "'Inter', sans-serif",
-                    fontSize: 13.5,
+                    fontSize: 13,
                     color: "#2B231F",
                     padding: "7px 0",
                     maxHeight: 100,

@@ -38,6 +38,8 @@
   <input name="documentName" />
   <input name="documentPath" />
   <input name="timestamp" />
+</form>
+
 <!-- Form 3: Chatbot conversation response log -->
 <form
   name="chatbot-response"
@@ -53,6 +55,28 @@
   <input name="sources" />
   <input name="page_url" />
   <input name="status" />
+  <input name="timestamp" />
+</form>
+
+<!-- Form 4: Career Application (including Chatbot quick apply) -->
+<form
+  name="career-application"
+  method="POST"
+  data-netlify="true"
+  netlify-honeypot="bot-field"
+  enctype="multipart/form-data"
+>
+  <input type="hidden" name="form-name" value="career-application" />
+  <input name="bot-field" />
+  <input name="name" />
+  <input name="first-name" />
+  <input name="last-name" />
+  <input name="email" />
+  <input name="phone" />
+  <input name="address" />
+  <input name="position" />
+  <input type="file" name="resume" />
+  <input name="source" />
   <input name="timestamp" />
 </form>
 

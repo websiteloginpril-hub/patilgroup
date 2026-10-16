@@ -93,4 +93,62 @@ A: The PORR Slab Track System is a collaboration between Patil Group and the Aus
 
 Q: What is Patil iLabs / ApnaTech?
 A: Patil iLabs (branded ApnaTech) is Patil Group's technology and R&D subsidiary, focusing on digital and AI-based solutions for railway infrastructure monitoring and maintenance.
+
+Q: What is WILD (Wheel Impact Load Detector)?
+A: WILD is an automated wayside railway diagnostic system developed by ApnaTech (Patil Group) that detects wheel flat spots, damaged wheel treads, and unbalanced axle loads at train speeds to protect tracks and prevent derailments.
+
+Q: How does RFID work in railways?
+A: ApnaTech / Patil Group deploys RFID readers and passive tags on rolling stock (wagons/coaches) for automated vehicle tracking, fleet management, and wayside asset identification.
+
+Q: What is BFS?
+A: At Patil Group, BFS refers to the Bharat Fastening System (an advanced elastic rail fastening system) as well as Blast Furnace Slag (BFS/GGBS), which is used in concrete sleeper mixes for superior strength and chemical durability.
+
+Q: What is Fastening System 336 (FS 336) and its Toe Load?
+A: Fastening System 336 (FS 336 / FSK 336-14) uses SKL-12/14 clamps on concrete sleepers and ballastless track. The nominal Toe Load is 9 to 11 kN (~1000 kgf) per clamp.
+
+Q: What is the organization size of Patil Group?
+A: Patil Group operates over 22 manufacturing facilities across India, including 14 concrete sleeper plants, with thousands of skilled engineers, technicians, and staff nationwide.
+
+Q: How can I apply for a job or contact HR at Patil Group?
+A: Job seekers can apply directly via the chatbot's built-in application form, through the Careers page (patilgroup.com/careers), or by emailing resumes to careers@patilgroup.com.
+
+## Department Contacts Directory
+1. Fastening Department:
+- VRC Murthy: +91 7075847575 | vrcmurthy@patilgroup.com
+- Shaik Siddique: +91 7997597031 | siddique.s@patilgroup.com
+
+2. BLT Department (Ballastless Track Systems / Slab Track):
+- DVR Phani Kumar: +91 72070 93300 | dvrphani@patilgroup.com
+- Veer Patil (VF Patil): +91 9059873838 | veerpatil@patilgroup.com
+
+3. RMBD Department (Raw Material / Business Development):
+- Gowrisankar: +91 91770 02502 | lgs@patilgroup.com
+- Eklavya: +91 7702527272 | ekalavya@patilgroup.com
+- Sunil: +91 76800 90050 | sunilkumarp@patilgroup.com
+
+4. Precast Department:
+- Francis: +91 78248 01072 | francisyakobu@patilgroup.com
+
+5. Flash Butt Welding Department:
+- Santu Pramanik (Plant Head): +91 8420805056 | pramaniksantu@patilgroup.com
+- Pradeep Kumar Panigrahi: +91 8811088775 | pkpanigrahi@patilgroup.com
+
+6. HR & Compliance Department:
+- Suvranil Dutta: duttagupta@patilgroup.com
+- General Careers: careers@patilgroup.com
+
+7. Audit Department:
+- Santanu Patnaik: +91 9154796941 | santanupattnaik@patilgroup.com
+
+8. CME Department (Civil & Mechanical Engineering):
+- Rahul Singh: +91 6309692502 | rahulsingh@patilgroup.com
+- Venugopal: +91 7075917574 | vgopal@patilgroup.com
+- Sai Kiran: +91 7396439191 | saikiran.g@patilgroup.com
+
+9. Quality Department:
+- Anvesh: anvesh@patilgroup.com
+
+10. SCM Department (Supply Chain Management):
+- SCM Central: scm@patilgroup.com
+- Rupak Saha: rupak@patilgroup.com
 `;
