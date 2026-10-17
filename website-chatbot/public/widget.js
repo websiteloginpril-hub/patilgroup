@@ -105,7 +105,12 @@
 
   function formatMarkdownToHtml(str) {
     if (!str) return "";
-    let html = escapeHtml(str);
+    let cleanStr = str
+      .replace(/\[Source\s*\d*(?::[^\]]*)?\]/gi, "")
+      .replace(/【[^】]*】/g, "")
+      .replace(/\s*\|\s*/g, ", ")
+      .replace(/\\([*_#[\]()~`>+-])/g, "$1");
+    let html = escapeHtml(cleanStr);
 
     // Convert --- / *** to <hr>
     html = html.replace(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/gm, '<hr style="border:none;border-top:1px solid #D6C7B8;margin:8px 0;">');
@@ -123,6 +128,9 @@
 
     // Convert bullet points
     html = html.replace(/^[-*•]\s+(.*)$/gim, '<div style="display:flex;gap:6px;margin-top:2px;"><span style="color:#F0A527;">•</span><span>$1</span></div>');
+
+    // Clean stray asterisks
+    html = html.replace(/[*_~`]/g, '');
 
     // Preserve newlines
     return html.replace(/\n/g, '<br/>');

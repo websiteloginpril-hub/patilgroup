@@ -18,7 +18,7 @@ const BOT_NAME = "Patil Group Assistant";
 const FONT_IMPORT_ID = "patil-chat-fonts";
 const API_URL = "/api/chat";
 
-// Clean UTF-8 double-encoding artifacts (â€™, â€œ, etc.)
+// Clean UTF-8 artifacts, citations, pipe separators, and unwanted special characters
 export function cleanEncoding(str: string): string {
   if (!str) return "";
   return str
@@ -27,9 +27,24 @@ export function cleanEncoding(str: string): string {
     .replace(/â€\x9d/g, '"')
     .replace(/â€“/g, "-")
     .replace(/â€”/g, "-")
+    .replace(/â€¢/g, "•")
+    .replace(/Â/g, "")
+    .replace(/Ã¢â‚¬â„¢/g, "'")
+    .replace(/Ã¢â‚¬Å“/g, '"')
+    .replace(/Ã¢â‚¬Â/g, '"')
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
-    .replace(/[\u2013\u2014]/g, "-");
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/\[Source\s*\d*(?::[^\]]*)?\]/gi, "")
+    .replace(/【[^】]*】/g, "")
+    .replace(/\s*\|\s*/g, ", ")
+    .replace(/\\([*_#[\]()~`>+-])/g, "$1")
+    .replace(/`([^`]+)`/g, "$1");
 }
 
 // ---- types ----
@@ -123,28 +138,32 @@ function LogoBadge({ size = 32 }: { size?: number }) {
 }
 
 function parseBold(text: string): React.ReactNode {
-  const parts = text.split(/\*\*([^*]+)\*\*/g);
-  if (parts.length === 1) return text;
+  const sanitized = text.replace(/\s*\|\s*/g, ", ");
+  const parts = sanitized.split(/\*\*([^*]+)\*\*/g);
+  if (parts.length === 1) {
+    return sanitized.replace(/[*_~`\\]/g, "");
+  }
   return parts.map((part, idx) =>
     idx % 2 === 1 ? (
       <strong key={idx} style={{ fontWeight: 700, color: "inherit" }}>
-        {part}
+        {part.replace(/[*_~`\\]/g, "")}
       </strong>
     ) : (
-      part
+      part.replace(/[*_~`\\]/g, "")
     )
   );
 }
 
 function parseInlineFormatting(text: string): React.ReactNode {
+  const cleaned = text.replace(/\s*\|\s*/g, ", ");
   const linkRegex = /\[([^\]]+)\]\(([^)]+)\)/g;
   const parts: React.ReactNode[] = [];
   let lastIndex = 0;
   let match;
 
-  while ((match = linkRegex.exec(text)) !== null) {
+  while ((match = linkRegex.exec(cleaned)) !== null) {
     if (match.index > lastIndex) {
-      parts.push(parseBold(text.substring(lastIndex, match.index)));
+      parts.push(parseBold(cleaned.substring(lastIndex, match.index)));
     }
     const label = match[1];
     const url = match[2];
@@ -162,8 +181,8 @@ function parseInlineFormatting(text: string): React.ReactNode {
     lastIndex = linkRegex.lastIndex;
   }
 
-  if (lastIndex < text.length) {
-    parts.push(parseBold(text.substring(lastIndex)));
+  if (lastIndex < cleaned.length) {
+    parts.push(parseBold(cleaned.substring(lastIndex)));
   }
 
   return parts;
@@ -1211,20 +1230,7 @@ export default function PatilGroupChatWidget() {
                         />
                       )}
 
-                      {/* Sources if present */}
-                      {!isUser && !isTyping && m.sources && m.sources.length > 0 && !shouldShowApplyForm && (
-                        <div className="pchat-source">
-                          Sources:{" "}
-                          {m.sources.map((s, sIdx) => (
-                            <span key={sIdx}>
-                              <a href={s.source} target="_blank" rel="noopener noreferrer">
-                                {s.title}
-                              </a>
-                              {sIdx < (m.sources?.length || 0) - 1 ? ", " : ""}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                      {/* Sources intentionally hidden per user requirements */}
                     </div>
                   </div>
                 );

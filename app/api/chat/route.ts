@@ -50,9 +50,15 @@ function cleanEncoding(str: string): string {
     .replace(/â€\x9d/g, '"')
     .replace(/â€“/g, "-")
     .replace(/â€”/g, "-")
+    .replace(/â€¢/g, "•")
+    .replace(/Â/g, "")
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
-    .replace(/[\u2013\u2014]/g, "-");
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/\[Source\s*\d*(?::[^\]]*)?\]/gi, "")
+    .replace(/【[^】]*】/g, "")
+    .replace(/\s*\|\s*/g, ", ")
+    .replace(/\\([*_#[\]()~`>+-])/g, "$1");
 }
 
 const SYSTEM_PROMPT = `You are the official AI Assistant for Patil Group, India's leading railway track infrastructure engineering conglomerate with over 50 years of industry leadership.
@@ -67,14 +73,14 @@ Core Guidelines:
    - 22+ manufacturing plants across India, including 14 concrete sleeper plants.
    - Major supplier to Indian Railways (all 17+ zones), DFCCIL, and metros (Delhi, Mumbai, Bengaluru, Hyderabad, Chennai, Kolkata, Pune, etc.).
    - Corporate HQ: Somajiguda, Hyderabad (+91 40 3955 6700, info@patilgroup.com).
-   - Leadership: Dr. L. S. Patil (Executive Chairman), Mrs. Padmaja Patil (Director), Mr. Vikash Kumar Gupta (Group Director & CEO), Mr. Amit Pathak (CFO), Mr. Janardhanan Narayanaswamy (Group CHRO), Mr. Swapan Maity (CEO - Fastening Systems), Mr. Sujeeth Ramakrishnan (CEO - Wire Business), Mr. D. Prince / Prince Arumai Devasigamany (Director - Sleeper Operations), Mr. Kaushik Ghosh (MD - Track Systems), Mr. DVR Phani Kumar (CEO - Track Systems, Engineering), Mr. Satish Chandra Alya (COO - Track Systems).
+   - Leadership: Dr. L. S. Patil (Executive Chairman), Mrs. Padmaja Patil (Director), Mr. Vikash Kumar Gupta (Group Director & CEO), Mr. Amit Pathak (CFO), Mr. Janardhanan Narayanaswamy (Group CHRO), Mr. Swapan Maity (CEO - Fastening Systems), Mr. Sujeeth Ramakrishnan (CEO - Wire Business), Mr. D. Prince / Prince Arumai Devasigamany (Director - Sleeper Operations), Mr. Kaushik Ghosh (MD - Track Systems), Mr. DVR Phani Kumar (CEO - Track Systems, Engineering), Mr. Satish Chandra Alya (COO - Track Systems), Mr. Gowri Sankar Lavudi (Vice President - RMBD: Relationship Management & Business Development).
    - Fastening System 336 (FS 336): SKL-12/14 clamps, nominal Toe Load 9 to 11 kN.
    - ApnaTech: Railway diagnostics arm (Wheel Impact Load Detectors - WILD, RFID, hot axle detection, track condition monitoring).
    - BFS: Bharat Fastening System (also Blast Furnace Slag in high-strength concrete sleepers).
    - DEPARTMENT CONTACTS DIRECTORY:
      - Fastening: VRC Murthy (+91 70758 47575, vrcmurthy@patilgroup.com), Shaik Siddique (+91 79975 97031, siddique.s@patilgroup.com)
      - BLT (Ballastless Track Systems): DVR Phani Kumar (+91 72070 93300, dvrphani@patilgroup.com), Veer Patil / VF Patil (+91 90598 73838, veerpatil@patilgroup.com)
-     - RMBD (Raw Material / Business Development): Gowrisankar (+91 91770 02502, lgs@patilgroup.com), Eklavya (+91 77025 27272, ekalavya@patilgroup.com), Sunil (+91 76800 90050, sunilkumarp@patilgroup.com)
+     - RMBD - Relationship Management & Business Development (Department / Functions): Gowrisankar (+91 91770 02502, lgs@patilgroup.com), Eklavya (+91 77025 27272, ekalavya@patilgroup.com), Sunil (+91 76800 90050, sunilkumarp@patilgroup.com)
      - Precast: Francis (+91 78248 01072, francisyakobu@patilgroup.com)
      - Flash Butt Welding: Santu Pramanik (Plant Head, +91 84208 05056, pramaniksantu@patilgroup.com), Pradeep Kumar Panigrahi (+91 88110 88775, pkpanigrahi@patilgroup.com)
      - HR & Compliance: Suvranil Dutta (duttagupta@patilgroup.com), Recruitment: careers@patilgroup.com
@@ -82,7 +88,11 @@ Core Guidelines:
      - CME (Civil & Mechanical Engineering): Rahul Singh (+91 63096 92502, rahulsingh@patilgroup.com), Venugopal (+91 70759 17574, vgopal@patilgroup.com), Sai Kiran (+91 73964 39191, saikiran.g@patilgroup.com)
      - Quality: Anvesh (anvesh@patilgroup.com)
      - SCM (Supply Chain Management): scm@patilgroup.com, Rupak Saha (rupak@patilgroup.com)
-6. CLEAN FORMATTING: Use clean bullet points and professional language. Avoid raw markdown symbols like "---".`;
+6. NATURAL HUMAN RESPONSE & CLEAN FORMATTING:
+   - Always respond in a natural, polite, and normal conversational tone.
+   - Do NOT include special characters like vertical pipes (|), citations ([Source 1]), hash symbols (#, ##, ###), backticks, or raw markdown code.
+   - For contact numbers and emails, format them cleanly with commas (e.g. "Phone: +91 91770 02502, Email: lgs@patilgroup.com").
+   - Never output source citations or reference tags like [Source: ...].`;
 
 function buildContextBlock(matches: SearchResult[]) {
   if (matches.length === 0) {
@@ -178,7 +188,7 @@ You can also reach our HR department directly:
 /** Fast-path answers for department contact information */
 function answerDepartmentContactQuestion(message: string) {
   const n = message.toLowerCase().replace(/[^a-z0-9\s@.-]/g, " ").replace(/\s+/g, " ").trim();
-  const contactSrc = [{ title: "Patil Group - Department Contacts Directory", source: "https://patilgroup.com/contact" }];
+  const contactSrc: { title: string; source: string }[] = [];
 
   // 1. Fastening Department
   if (
@@ -188,8 +198,8 @@ function answerDepartmentContactQuestion(message: string) {
     return {
       answer: `Here is the contact information for the **Fastening Department** at Patil Group:
 
-- **Mr. VRC Murthy**: Phone: **+91 70758 47575** | Email: **vrcmurthy@patilgroup.com**
-- **Mr. Shaik Siddique**: Phone: **+91 79975 97031** | Email: **siddique.s@patilgroup.com**
+- **Mr. VRC Murthy**: Phone: **+91 70758 47575**, Email: **vrcmurthy@patilgroup.com**
+- **Mr. Shaik Siddique**: Phone: **+91 79975 97031**, Email: **siddique.s@patilgroup.com**
 
 Please connect with them for orders, technical specifications, and inquiries regarding elastic rail fastening systems, clips, and SKL clamps.`,
       sources: contactSrc,
@@ -204,28 +214,30 @@ Please connect with them for orders, technical specifications, and inquiries reg
     return {
       answer: `Here is the contact information for the **BLT Department (Ballastless Track Systems / Slab Track)** at Patil Group:
 
-- **Mr. DVR Phani Kumar**: Phone: **+91 72070 93300** | Email: **dvrphani@patilgroup.com**
-- **Mr. Veer Patil (VF Patil)**: Phone: **+91 90598 73838** | Email: **veerpatil@patilgroup.com**
+- **Mr. DVR Phani Kumar**: Phone: **+91 72070 93300**, Email: **dvrphani@patilgroup.com**
+- **Mr. Veer Patil (VF Patil)**: Phone: **+91 90598 73838**, Email: **veerpatil@patilgroup.com**
 
 Connect with the BLT team for ballastless track systems, the Patil RHEDA system, and PORR slab track projects for urban metro and high-speed rail.`,
       sources: contactSrc,
     };
   }
 
-  // 3. RMBD Department (Raw Material / Business Development)
+  // 3. RMBD Department - Relationship Management & Business Development (Department / Functions)
   if (
-    /\b(gowrisankar|eklavya|ekalavya|rmbd contact|rmbd dept|rmbd department|contact rmbd|raw material contact|business development contact)\b/i.test(n) ||
-    (/\b(rmbd|raw material|business development)\b/i.test(n) && /\b(contact|phone|email|call|reach|number|mobile|head|heads|lead|leads|in-?charge|in\s+charge|person|persons|team|details|info|handle|handles)\b/i.test(n)) ||
-    (/\bsunil\b/i.test(n) && /\b(patil|rmbd|raw material|development|contact)\b/i.test(n))
+    /\b(gowrisankar|eklavya|ekalavya|rmbd contact|rmbd dept|rmbd department|contact rmbd|relationship management|relationship management contact|business development contact)\b/i.test(n) ||
+    (/\b(rmbd|relationship management|business development)\b/i.test(n) && /\b(contact|phone|email|call|reach|number|mobile|head|heads|lead|leads|in-?charge|in\s+charge|person|persons|team|details|info|handle|handles|full form|meaning|what is|stand for|stands for)\b/i.test(n)) ||
+    (/\bsunil\b/i.test(n) && /\b(patil|rmbd|relationship|development|contact)\b/i.test(n)) ||
+    /\b(what is rmbd|rmbd full form|full form of rmbd|rmbd stand for|rmbd stands for)\b/i.test(n) ||
+    n === "rmbd"
   ) {
     return {
-      answer: `Here is the contact information for the **RMBD Department (Raw Material / Business Development)** at Patil Group:
+      answer: `Here is the contact information for the **RMBD Department - Relationship Management & Business Development (Department / Functions)** at Patil Group:
 
-- **Mr. Gowrisankar**: Phone: **+91 91770 02502** | Email: **lgs@patilgroup.com**
-- **Mr. Eklavya**: Phone: **+91 77025 27272** | Email: **ekalavya@patilgroup.com**
-- **Mr. Sunil**: Phone: **+91 76800 90050** | Email: **sunilkumarp@patilgroup.com**
+- **Mr. Gowrisankar**: Phone: **+91 91770 02502**, Email: **lgs@patilgroup.com**
+- **Mr. Eklavya**: Phone: **+91 77025 27272**, Email: **ekalavya@patilgroup.com**
+- **Mr. Sunil**: Phone: **+91 76800 90050**, Email: **sunilkumarp@patilgroup.com**
 
-Feel free to reach out to the RMBD team for raw materials, vendor tie-ups, procurement, and strategic business development.`,
+Feel free to reach out to the RMBD team for client relationship management, business development, partnerships, and strategic initiatives.`,
       sources: contactSrc,
     };
   }
@@ -238,7 +250,7 @@ Feel free to reach out to the RMBD team for raw materials, vendor tie-ups, procu
     return {
       answer: `Here is the contact information for the **Precast Department** at Patil Group:
 
-- **Mr. Francis**: Phone: **+91 78248 01072** | Email: **francisyakobu@patilgroup.com**
+- **Mr. Francis**: Phone: **+91 78248 01072**, Email: **francisyakobu@patilgroup.com**
 
 Contact him for precast civil engineering products, drainage channels, platform coping, retaining elements, and custom infrastructure precast solutions.`,
       sources: contactSrc,
@@ -253,8 +265,8 @@ Contact him for precast civil engineering products, drainage channels, platform 
     return {
       answer: `Here is the contact information for the **Flash Butt Welding Department** at Patil Group:
 
-- **Mr. Santu Pramanik (Plant Head)**: Phone: **+91 84208 05056** | Email: **pramaniksantu@patilgroup.com**
-- **Mr. Pradeep Kumar Panigrahi**: Phone: **+91 88110 88775** | Email: **pkpanigrahi@patilgroup.com**
+- **Mr. Santu Pramanik (Plant Head)**: Phone: **+91 84208 05056**, Email: **pramaniksantu@patilgroup.com**
+- **Mr. Pradeep Kumar Panigrahi**: Phone: **+91 88110 88775**, Email: **pkpanigrahi@patilgroup.com**
 
 Connect with the welding team for mobile flash butt welding depots (Bongaigaon, Assam and Rangapani, West Bengal), long welded rail panels (LWR/CWR), and site execution.`,
       sources: contactSrc,
@@ -286,7 +298,7 @@ For regulatory compliance, statutory affairs, or employment matters, you can rea
     return {
       answer: `Here is the contact information for the **Audit Department** at Patil Group:
 
-- **Mr. Santanu Patnaik**: Phone: **+91 91547 96941** | Email: **santanupattnaik@patilgroup.com**
+- **Mr. Santanu Patnaik**: Phone: **+91 91547 96941**, Email: **santanupattnaik@patilgroup.com**
 
 Reach out for internal auditing, financial verification, governance, and audit-related correspondence.`,
       sources: contactSrc,
@@ -301,9 +313,9 @@ Reach out for internal auditing, financial verification, governance, and audit-r
     return {
       answer: `Here is the contact information for the **CME Department (Civil & Mechanical Engineering)** at Patil Group:
 
-- **Mr. Rahul Singh**: Phone: **+91 63096 92502** | Email: **rahulsingh@patilgroup.com**
-- **Mr. Venugopal**: Phone: **+91 70759 17574** | Email: **vgopal@patilgroup.com**
-- **Mr. Sai Kiran**: Phone: **+91 73964 39191** | Email: **saikiran.g@patilgroup.com**
+- **Mr. Rahul Singh**: Phone: **+91 63096 92502**, Email: **rahulsingh@patilgroup.com**
+- **Mr. Venugopal**: Phone: **+91 70759 17574**, Email: **vgopal@patilgroup.com**
+- **Mr. Sai Kiran**: Phone: **+91 73964 39191**, Email: **saikiran.g@patilgroup.com**
 
 Contact the CME team for crash barriers, noise barriers, drainage channels, solar foundations, road dividers, and specialized civil-mechanical infrastructure products.`,
       sources: contactSrc,
@@ -350,36 +362,36 @@ Contact SCM for logistics, freight forwarding, purchase orders, material dispatc
       answer: `Here is the complete **Department Contact Directory** for Patil Group:
 
 1. **Fastening Department**:
-- **Mr. VRC Murthy**: **+91 70758 47575** | **vrcmurthy@patilgroup.com**
-- **Mr. Shaik Siddique**: **+91 79975 97031** | **siddique.s@patilgroup.com**
+- **Mr. VRC Murthy**: **+91 70758 47575**, Email: **vrcmurthy@patilgroup.com**
+- **Mr. Shaik Siddique**: **+91 79975 97031**, Email: **siddique.s@patilgroup.com**
 
 2. **BLT Department (Ballastless Track Systems / Slab Track)**:
-- **Mr. DVR Phani Kumar**: **+91 72070 93300** | **dvrphani@patilgroup.com**
-- **Mr. Veer Patil (VF Patil)**: **+91 90598 73838** | **veerpatil@patilgroup.com**
+- **Mr. DVR Phani Kumar**: **+91 72070 93300**, Email: **dvrphani@patilgroup.com**
+- **Mr. Veer Patil (VF Patil)**: **+91 90598 73838**, Email: **veerpatil@patilgroup.com**
 
-3. **RMBD Department (Raw Material / Business Development)**:
-- **Mr. Gowrisankar**: **+91 91770 02502** | **lgs@patilgroup.com**
-- **Mr. Eklavya**: **+91 77025 27272** | **ekalavya@patilgroup.com**
-- **Mr. Sunil**: **+91 76800 90050** | **sunilkumarp@patilgroup.com**
+3. **RMBD Department - Relationship Management & Business Development (Department / Functions)**:
+- **Mr. Gowrisankar**: **+91 91770 02502**, Email: **lgs@patilgroup.com**
+- **Mr. Eklavya**: **+91 77025 27272**, Email: **ekalavya@patilgroup.com**
+- **Mr. Sunil**: **+91 76800 90050**, Email: **sunilkumarp@patilgroup.com**
 
 4. **Precast Department**:
-- **Mr. Francis**: **+91 78248 01072** | **francisyakobu@patilgroup.com**
+- **Mr. Francis**: **+91 78248 01072**, Email: **francisyakobu@patilgroup.com**
 
 5. **Flash Butt Welding Department**:
-- **Mr. Santu Pramanik (Plant Head)**: **+91 84208 05056** | **pramaniksantu@patilgroup.com**
-- **Mr. Pradeep Kumar Panigrahi**: **+91 88110 88775** | **pkpanigrahi@patilgroup.com**
+- **Mr. Santu Pramanik (Plant Head)**: **+91 84208 05056**, Email: **pramaniksantu@patilgroup.com**
+- **Mr. Pradeep Kumar Panigrahi**: **+91 88110 88775**, Email: **pkpanigrahi@patilgroup.com**
 
 6. **HR & Compliance Department**:
 - **Mr. Suvranil Dutta**: **duttagupta@patilgroup.com**
 - **Careers & Employment**: **careers@patilgroup.com**
 
 7. **Audit Department**:
-- **Mr. Santanu Patnaik**: **+91 91547 96941** | **santanupattnaik@patilgroup.com**
+- **Mr. Santanu Patnaik**: **+91 91547 96941**, Email: **santanupattnaik@patilgroup.com**
 
 8. **CME Department (Civil & Mechanical Engineering)**:
-- **Mr. Rahul Singh**: **+91 63096 92502** | **rahulsingh@patilgroup.com**
-- **Mr. Venugopal**: **+91 70759 17574** | **vgopal@patilgroup.com**
-- **Mr. Sai Kiran**: **+91 73964 39191** | **saikiran.g@patilgroup.com**
+- **Mr. Rahul Singh**: **+91 63096 92502**, Email: **rahulsingh@patilgroup.com**
+- **Mr. Venugopal**: **+91 70759 17574**, Email: **vgopal@patilgroup.com**
+- **Mr. Sai Kiran**: **+91 73964 39191**, Email: **saikiran.g@patilgroup.com**
 
 9. **Quality Department**:
 - **Mr. Anvesh**: **anvesh@patilgroup.com**
@@ -388,7 +400,7 @@ Contact SCM for logistics, freight forwarding, purchase orders, material dispatc
 - **Department Email**: **scm@patilgroup.com**
 - **Mr. Rupak Saha**: **rupak@patilgroup.com**
 
-- **Corporate Headquarters Phone**: **+91 40 3955 6700** | Email: **info@patilgroup.com**`,
+- **Corporate Headquarters Phone**: **+91 40 3955 6700**, Email: **info@patilgroup.com**`,
       sources: contactSrc,
     };
   }
@@ -604,7 +616,7 @@ For audited corporate financial statements, vendor empanelment pre-qualification
 - **Mr. DVR Phani Kumar** – CEO, Track Systems (Engineering)
 - **Mr. Rahul Agarwal** – Director, Foundry
 - **Mr. Satish Chandra Alya** – COO, Track Systems
-- **Mr. Gowri Sankar Lavudi** – Vice President, RMBD`,
+- **Mr. Gowri Sankar Lavudi** – Vice President, RMBD (Relationship Management & Business Development)`,
       sources: [{ title: "Patil Group - Management & Leadership", source: "https://patilgroup.com/management" }],
     };
   }
@@ -836,7 +848,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       answer,
-      sources: matches.map((m) => ({ title: m.title, source: m.source })),
+      sources: [],
       showApplyForm: isCareerResponse,
     });
   } catch (err) {

@@ -57,7 +57,7 @@ const ContentSlider: React.FC<ContentSliderProps> = ({ slides, autoPlayInterval 
             onTransitionEnd={handleTransitionEnd}
           >
             {extendedSlides.map((slide, index) => (
-              <div key={index} className="w-full flex-shrink-0 relative min-h-[380px] md:min-h-[440px]">
+              <div key={index} className="w-full flex-shrink-0 relative h-full min-h-[380px] md:min-h-[440px]">
                 <Image
                   src={slide.image}
                   alt={`Slide ${index}`}

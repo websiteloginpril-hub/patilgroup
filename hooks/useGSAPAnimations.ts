@@ -165,19 +165,17 @@ export const useGSAPAnimations = () => {
     // Parallax effect for images
     const parallaxImages = gsap.utils.toArray('.parallax-image');
     parallaxImages.forEach((image: any) => {
-      const trigger = ScrollTrigger.create({
-        trigger: image,
-        start: 'top bottom',
-        end: 'bottom top',
-        scrub: 1,
-        onUpdate: (self) => {
-          gsap.to(image, {
-            yPercent: (self.progress - 0.5) * 20,
-            ease: 'none'
-          });
-        }
+      const tween = gsap.to(image, {
+        yPercent: 20,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: image,
+          start: 'top bottom',
+          end: 'bottom top',
+          scrub: 1,
+        },
       });
-      triggersRef.current.push(trigger);
+      if (tween.scrollTrigger) triggersRef.current.push(tween.scrollTrigger as ScrollTrigger);
     });
 
     // Fade in text elements
@@ -280,29 +278,32 @@ export const useGSAPAnimations = () => {
         const content = hero.querySelector('.hero-content');
 
         if (background) {
-          const trigger = ScrollTrigger.create({
-            trigger: hero,
-            start: 'top top',
-            end: 'bottom top',
-            scrub: true,
-            onUpdate: (self) => {
-              gsap.to(background, { yPercent: self.progress * 30, ease: 'none' });
+          const tween = gsap.to(background, {
+            yPercent: 30,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: hero,
+              start: 'top top',
+              end: 'bottom top',
+              scrub: true,
             },
           });
-          if (trigger) triggersRef.current.push(trigger);
+          if (tween.scrollTrigger) triggersRef.current.push(tween.scrollTrigger as ScrollTrigger);
         }
 
         if (content) {
-          const trigger = ScrollTrigger.create({
-            trigger: hero,
-            start: 'top top',
-            end: 'bottom top',
-            scrub: true,
-            onUpdate: (self) => {
-              gsap.to(content, { yPercent: self.progress * -30, opacity: 1 - self.progress, ease: 'power1.out' });
+          const tween = gsap.to(content, {
+            yPercent: -30,
+            opacity: 0,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: hero,
+              start: 'top top',
+              end: 'bottom top',
+              scrub: true,
             },
           });
-          if (trigger) triggersRef.current.push(trigger);
+          if (tween.scrollTrigger) triggersRef.current.push(tween.scrollTrigger as ScrollTrigger);
         }
       });
     });
@@ -315,29 +316,32 @@ export const useGSAPAnimations = () => {
         const content = hero.querySelector('.hero-content');
 
         if (background) {
-          const trigger = ScrollTrigger.create({
-            trigger: hero,
-            start: 'top top',
-            end: 'bottom top',
-            scrub: true,
-            onUpdate: (self) => {
-              gsap.to(background, { yPercent: self.progress * 15, ease: 'none' }); // Reduced effect
+          const tween = gsap.to(background, {
+            yPercent: 15,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: hero,
+              start: 'top top',
+              end: 'bottom top',
+              scrub: true,
             },
           });
-          if (trigger) triggersRef.current.push(trigger);
+          if (tween.scrollTrigger) triggersRef.current.push(tween.scrollTrigger as ScrollTrigger);
         }
 
         if (content) {
-           const trigger = ScrollTrigger.create({
-            trigger: hero,
-            start: 'top top',
-            end: 'bottom top',
-            scrub: true,
-            onUpdate: (self) => {
-              gsap.to(content, { yPercent: self.progress * -15, opacity: 1 - (self.progress * 0.5), ease: 'power1.out' }); // Reduced effect
+          const tween = gsap.to(content, {
+            yPercent: -15,
+            opacity: 0.5,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: hero,
+              start: 'top top',
+              end: 'bottom top',
+              scrub: true,
             },
           });
-          if (trigger) triggersRef.current.push(trigger);
+          if (tween.scrollTrigger) triggersRef.current.push(tween.scrollTrigger as ScrollTrigger);
         }
       });
     });

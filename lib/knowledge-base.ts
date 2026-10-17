@@ -26,7 +26,7 @@ Patil Group is one of India's leading manufacturers of railway track infrastruct
 
 ## Ballastless Track Systems
 - **Patil RHEDA System**: Continuous slab track with bi-block sleepers embedded in concrete; ideal for metro stations, tunnels, bridges, and high-speed corridors.
-- **PORR Slab Track System**: Pre-fabricated concrete slab units in collaboration with PORR (Austria); used in urban metro and high-speed rail.
+- **PORR Slab Track System**: Precast modular slab track technology in strategic agreement with PORR (Austria, 150+ years of legacy). Manufactured, installed and distributed under license in India by Patil Group; deployed on India's prestigious RRTS Delhi-Meerut corridor.
 - Both systems reduce maintenance, noise, and vibration compared to traditional ballasted track.
 
 ## Key Manufacturing Facilities
@@ -89,7 +89,7 @@ Q: How can I contact Patil Group?
 A: You can reach Patil Group via email at info@patilgroup.com or by visiting the Contact page at patilgroup.com/contact.
 
 Q: What is the PORR Slab Track System?
-A: The PORR Slab Track System is a collaboration between Patil Group and the Austrian company PORR. It uses pre-fabricated concrete slab units and is designed for high-speed rail and urban metro systems.
+A: The PORR Slab Track System is a precast modular slab track technology widely used across the world's high-speed and other railway applications. Patil Group has sealed a strategic, long-term agreement with PORR (Austria, 150+ years of legacy) to manufacture, install and distribute the system in India. It has been selected for India's prestigious RRTS network and is currently deployed on the Delhi-Meerut corridor.
 
 Q: What is Patil iLabs / ApnaTech?
 A: Patil iLabs (branded ApnaTech) is Patil Group's technology and R&D subsidiary, focusing on digital and AI-based solutions for railway infrastructure monitoring and maintenance.
@@ -121,10 +121,10 @@ A: Job seekers can apply directly via the chatbot's built-in application form, t
 - DVR Phani Kumar: +91 72070 93300 | dvrphani@patilgroup.com
 - Veer Patil (VF Patil): +91 9059873838 | veerpatil@patilgroup.com
 
-3. RMBD Department (Raw Material / Business Development):
-- Gowrisankar: +91 91770 02502 | lgs@patilgroup.com
-- Eklavya: +91 7702527272 | ekalavya@patilgroup.com
-- Sunil: +91 76800 90050 | sunilkumarp@patilgroup.com
+3. RMBD Department - Relationship Management & Business Development (Department / Functions):
+- Gowrisankar: +91 91770 02502, lgs@patilgroup.com
+- Eklavya: +91 7702527272, ekalavya@patilgroup.com
+- Sunil: +91 76800 90050, sunilkumarp@patilgroup.com
 
 4. Precast Department:
 - Francis: +91 78248 01072 | francisyakobu@patilgroup.com

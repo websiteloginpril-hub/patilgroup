@@ -18,6 +18,12 @@ const systemsData = [
     link: '/patil-rheda-system',
     image: '/26_mobile_RHEDA_plant.jpg'
   },
+  {
+    title: 'PORR Slab Track Systems',
+    description: 'High-performance precast slab track technology engineered for high-speed, heavy-haul, and urban railway lines with superior elasticity.',
+    link: '/porr-slab-track-systems',
+    image: '/system23.JPG'
+  },
 
   {
     title: 'Precast Plinth',

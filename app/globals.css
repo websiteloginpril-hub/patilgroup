@@ -238,14 +238,17 @@ nav[data-navbar].nav-pill.mobile-menu-open {
 
 .management-leadership-image {
   image-rendering: auto;
-  transform: none !important;
   backface-visibility: visible;
   perspective: none;
   will-change: auto;
 }
 
+.management-leadership-image-zoomin {
+  transform: scale(1.9);
+  transform-origin: top center;
+}
+
 .management-leadership-image-swapan {
-  transform: none !important;
   transform-origin: center top;
 }
 
