@@ -17,8 +17,11 @@ export const useGSAPAnimations = () => {
     triggersRef.current = [];
 
     // Fade in sections (configurable via data attributes)
-    const fadeElements = gsap.utils.toArray('.fade-in-section');
+    const fadeElements = gsap.utils.toArray<HTMLElement>('.fade-in-section');
     fadeElements.forEach((element: any) => {
+      if (element.offsetParent === null && typeof window !== 'undefined' && window.getComputedStyle(element).display === 'none') {
+        return;
+      }
       const delay = parseFloat(element?.dataset?.delay ?? '0');
       const duration = parseFloat(element?.dataset?.duration ?? '0.85');
       const yOffset = parseFloat(element?.dataset?.offset ?? '40');
@@ -271,8 +274,10 @@ export const useGSAPAnimations = () => {
     const mm = gsap.matchMedia();
 
     mm.add("(min-width: 768px)", () => {
-      // Desktop parallax
-      const heros = gsap.utils.toArray<HTMLElement>('.hero-section');
+      // Desktop parallax (only for visible hero elements)
+      const heros = gsap.utils.toArray<HTMLElement>('.hero-section').filter(
+        el => el.offsetParent !== null || (typeof window !== 'undefined' && window.getComputedStyle(el).display !== 'none')
+      );
       heros.forEach((hero) => {
         const background = hero.querySelector('.hero-video, .hero-image');
         const content = hero.querySelector('.hero-content');
@@ -309,8 +314,10 @@ export const useGSAPAnimations = () => {
     });
 
     mm.add("(max-width: 767px)", () => {
-      // Mobile parallax (less intense). Allow opt-out via .no-mobile-parallax
-      const heros = gsap.utils.toArray<HTMLElement>('.hero-section:not(.no-mobile-parallax)');
+      // Mobile parallax (less intense). Allow opt-out via .no-mobile-parallax (only for visible hero elements)
+      const heros = gsap.utils.toArray<HTMLElement>('.hero-section:not(.no-mobile-parallax)').filter(
+        el => el.offsetParent !== null || (typeof window !== 'undefined' && window.getComputedStyle(el).display !== 'none')
+      );
       heros.forEach((hero) => {
         const background = hero.querySelector('.hero-video, .hero-image');
         const content = hero.querySelector('.hero-content');

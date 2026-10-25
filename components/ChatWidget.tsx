@@ -1,7 +1,19 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { usePathname } from "next/navigation";
+import {
+  ChatSession,
+  getStoredSessions,
+  getStoredActiveSessionId,
+  saveSession,
+  saveActiveSessionId,
+  deleteSession,
+  clearAllStoredSessions,
+  formatHistoryTimestamp,
+  deriveSessionTitle,
+} from "@/lib/chat-history";
+import { isJobInquiry } from "@/lib/knowledge-base";
 
 /**
  * PatilGroupChatWidget
@@ -12,6 +24,7 @@ import { usePathname } from "next/navigation";
  * - Embedded Career Application Form when questions are related to HR, careers, jobs or vacancies
  * - Answers common, general, and pleasantry questions intelligently
  * - Submits both chatbot conversation logs and career applications to Netlify
+ * - Device-level Chat History feature: saves conversations locally so users on any device can view what they entered
  */
 
 const BOT_NAME = "Patil Group Assistant";
@@ -107,6 +120,49 @@ const Icon = {
         strokeWidth="2"
         strokeLinejoin="round"
       />
+    </svg>
+  ),
+  History: (p: React.SVGProps<SVGSVGElement>) => (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" {...p}>
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M12 7v5l4 2" />
+    </svg>
+  ),
+  Plus: (p: React.SVGProps<SVGSVGElement>) => (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" {...p}>
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </svg>
+  ),
+  Trash: (p: React.SVGProps<SVGSVGElement>) => (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}>
+      <path d="M3 6h18" />
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+    </svg>
+  ),
+  Search: (p: React.SVGProps<SVGSVGElement>) => (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" {...p}>
+      <circle cx="11" cy="11" r="8" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+  ),
+  ArrowLeft: (p: React.SVGProps<SVGSVGElement>) => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" {...p}>
+      <line x1="19" y1="12" x2="5" y2="12" />
+      <polyline points="12 19 5 12 12 5" />
+    </svg>
+  ),
+  ChatPrompt: (p: React.SVGProps<SVGSVGElement>) => (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}>
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
+  ),
+  Device: (p: React.SVGProps<SVGSVGElement>) => (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}>
+      <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+      <line x1="12" y1="18" x2="12.01" y2="18" />
     </svg>
   ),
 };
@@ -781,6 +837,13 @@ function InlineCareerApplyForm({ prefilledPosition, onSubmitted }: InlineCareerA
   );
 }
 
+const INITIAL_MESSAGE: Message = {
+  id: "m0",
+  role: "assistant",
+  content:
+    "Hi! I am the Patil Group AI Assistant. Ask me anything about our products, projects, track systems, plants, or career opportunities.",
+};
+
 export default function PatilGroupChatWidget() {
   useFonts();
   const pathname = usePathname();
@@ -790,18 +853,62 @@ export default function PatilGroupChatWidget() {
   );
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "m0",
-      role: "assistant",
-      content:
-        "Hi! I am the Patil Group AI Assistant. Ask me anything about our products, projects, track systems, plants, or career opportunities.",
-    },
-  ]);
+  const [viewMode, setViewMode] = useState<"chat" | "history">("chat");
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [historySearch, setHistorySearch] = useState("");
+  const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<Status>("connected");
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Restore saved sessions and active conversation from device localStorage on mount
+  useEffect(() => {
+    try {
+      const stored = getStoredSessions();
+      setSessions(stored);
+
+      const activeId = getStoredActiveSessionId();
+      if (activeId) {
+        const found = stored.find((s) => s.id === activeId);
+        if (found && found.messages && found.messages.length > 0) {
+          setConversationId(found.id);
+          setMessages(found.messages);
+        }
+      } else if (stored.length > 0) {
+        // Automatically restore the most recent conversation if one exists
+        const mostRecent = stored[0];
+        if (mostRecent && mostRecent.messages && mostRecent.messages.length > 0) {
+          setConversationId(mostRecent.id);
+          setMessages(mostRecent.messages);
+          saveActiveSessionId(mostRecent.id);
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to load chat history from device:", e);
+    }
+  }, []);
+
+  // Helper to persist session to localStorage on this device
+  const persistSession = useCallback((convId: string, msgs: Message[]) => {
+    const userMsg = msgs.find((m) => m.role === "user" && m.content.trim());
+    if (!userMsg) return;
+
+    const existingSessions = getStoredSessions();
+    const existing = existingSessions.find((s) => s.id === convId);
+
+    const session: ChatSession = {
+      id: convId,
+      title: existing?.title || deriveSessionTitle(userMsg.content),
+      firstUserPrompt: existing?.firstUserPrompt || userMsg.content,
+      createdAt: existing?.createdAt || Date.now(),
+      updatedAt: Date.now(),
+      messages: msgs,
+    };
+
+    saveSession(session);
+    setSessions(getStoredSessions());
+  }, []);
 
   // Auto-scroll when messages update
   const scrollToBottom = useCallback(() => {
@@ -811,8 +918,10 @@ export default function PatilGroupChatWidget() {
   }, []);
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, status, open, scrollToBottom]);
+    if (viewMode === "chat") {
+      scrollToBottom();
+    }
+  }, [messages, status, open, viewMode, scrollToBottom]);
 
   // Track chat widget open in Google Analytics
   useEffect(() => {
@@ -851,14 +960,18 @@ export default function PatilGroupChatWidget() {
       .slice(-6)
       .map(({ role, content }) => ({ role, content }));
 
-    setMessages((prev) => [
-      ...prev,
+    const newMessages: Message[] = [
+      ...messages,
       userMsg,
       { id: assistantId, role: "assistant", content: "" },
-    ]);
+    ];
+    setMessages(newMessages);
     setInput("");
     setStatus("thinking");
     requestAnimationFrame(resizeTextarea);
+
+    // Save immediately so user's query is stored on the device
+    persistSession(conversationId, newMessages);
 
     try {
       const res = await fetch(API_URL, {
@@ -880,26 +993,25 @@ export default function PatilGroupChatWidget() {
         prefilledPosition?: string;
       };
 
-      // Detect if either API marked showApplyForm or query/response is career-related
-      const isCareerRelated =
-        Boolean(showApplyForm) ||
-        /\b(apply for (a )?job|upload your resume|careers@patilgroup\.com|job application form)\b/i.test(answer) ||
-        /\b(job|career|careers|vacancy|vacancies|hiring|opening|apply|application|resume|cv|recruitment|job milega|how to contact hr)\b/i.test(text);
+      // Show apply form ONLY if user explicitly asked for a job, never for general employee/workforce queries
+      const userAskedForJob = isJobInquiry(text);
+      const shouldShowApplyForm = Boolean(showApplyForm) && userAskedForJob;
 
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === assistantId
-            ? {
-                ...m,
-                content: cleanEncoding(answer),
-                sources: sources || [],
-                showApplyForm: isCareerRelated,
-                prefilledPosition: prefilledPosition || "",
-              }
-            : m
-        )
+      const finalMessages: Message[] = newMessages.map((m) =>
+        m.id === assistantId
+          ? {
+              ...m,
+              content: cleanEncoding(answer),
+              sources: sources || [],
+              showApplyForm: shouldShowApplyForm,
+              prefilledPosition: prefilledPosition || "",
+            }
+          : m
       );
+
+      setMessages(finalMessages);
       setStatus("connected");
+      persistSession(conversationId, finalMessages);
 
       // Submit each prompt + response interaction to Netlify Form
       submitChatbotResponseToNetlify({
@@ -919,14 +1031,14 @@ export default function PatilGroupChatWidget() {
       }
     } catch (err) {
       const errorMsg = (err as Error).message;
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === assistantId
-            ? { ...m, content: `Sorry, something went wrong: ${errorMsg}` }
-            : m
-        )
+      const errorMessages: Message[] = newMessages.map((m) =>
+        m.id === assistantId
+          ? { ...m, content: `Sorry, something went wrong: ${errorMsg}` }
+          : m
       );
+      setMessages(errorMessages);
       setStatus("error");
+      persistSession(conversationId, errorMessages);
 
       // Submit error response to Netlify Form
       submitChatbotResponseToNetlify({
@@ -945,7 +1057,7 @@ export default function PatilGroupChatWidget() {
         });
       }
     }
-  }, [input, messages, status, pathname, conversationId]);
+  }, [input, messages, status, pathname, conversationId, persistSession]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -954,19 +1066,63 @@ export default function PatilGroupChatWidget() {
     }
   };
 
-  const clearChat = () => {
-    setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`);
-    setMessages([
-      {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        content:
-          "Hi! I am the Patil Group AI Assistant. Ask me anything about our products, projects, track systems, plants, or career opportunities.",
-      },
-    ]);
+  const startNewChat = useCallback(() => {
+    const newId = `conv_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    setConversationId(newId);
+    setMessages([INITIAL_MESSAGE]);
+    saveActiveSessionId(newId);
     setStatus("connected");
     setMenuOpen(false);
+    setViewMode("chat");
+    setTimeout(() => {
+      textareaRef.current?.focus();
+    }, 80);
+  }, []);
+
+  const selectSession = useCallback((session: ChatSession) => {
+    setConversationId(session.id);
+    setMessages(session.messages);
+    saveActiveSessionId(session.id);
+    setViewMode("chat");
+    setStatus("connected");
+    setMenuOpen(false);
+  }, []);
+
+  const handleDeleteSession = useCallback((sessionId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const updated = deleteSession(sessionId);
+    setSessions(updated);
+    if (sessionId === conversationId) {
+      startNewChat();
+    }
+  }, [conversationId, startNewChat]);
+
+  const handleClearAllHistory = useCallback(() => {
+    if (typeof window !== "undefined" && window.confirm("Are you sure you want to clear your entire chat history on this device?")) {
+      clearAllStoredSessions();
+      setSessions([]);
+      startNewChat();
+    }
+  }, [startNewChat]);
+
+  const clearChat = () => {
+    deleteSession(conversationId);
+    setSessions(getStoredSessions());
+    startNewChat();
   };
+
+  // Filter sessions by search query (checks user's entered questions and messages)
+  const filteredSessions = useMemo(() => {
+    if (!historySearch.trim()) return sessions;
+    const q = historySearch.toLowerCase().trim();
+    return sessions.filter((s) => {
+      if (s.title.toLowerCase().includes(q)) return true;
+      if (s.firstUserPrompt && s.firstUserPrompt.toLowerCase().includes(q)) return true;
+      return s.messages.some((m) => m.content.toLowerCase().includes(q));
+    });
+  }, [sessions, historySearch]);
+
+  const hasUserMessages = messages.some((m) => m.role === "user");
 
   return (
     <>
@@ -1030,9 +1186,40 @@ export default function PatilGroupChatWidget() {
         .pchat-source { font-size: 11px; color: #9A8E85; margin-top: 6px; line-height: 1.4; }
         .pchat-source a { color: #8C2622; text-decoration: none; }
         .pchat-source a:hover { text-decoration: underline; }
+        .pchat-history-card {
+          transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+          border: 1.5px solid #EAE0D5;
+          background: #FFFFFF;
+        }
+        .pchat-history-card:hover {
+          transform: translateY(-1.5px);
+          border-color: #F0A527 !important;
+          box-shadow: 0 6px 16px rgba(110, 27, 24, 0.08);
+        }
+        .pchat-history-card.is-active {
+          border-color: #F0A527 !important;
+          background: #FFFDF9;
+        }
+        .pchat-history-delete:hover {
+          color: #DC2626 !important;
+          background: #FEE2E2 !important;
+        }
+        @media (max-width: 480px) {
+          .pchat-container {
+            bottom: 16px !important;
+            right: 14px !important;
+          }
+          .pchat-panel {
+            width: calc(100vw - 28px) !important;
+            max-width: calc(100vw - 28px) !important;
+            height: calc(100vh - 90px) !important;
+            max-height: calc(100vh - 90px) !important;
+          }
+        }
       `}</style>
 
       <div
+        className="pchat-container"
         style={{
           position: "fixed",
           bottom: 28,
@@ -1064,238 +1251,789 @@ export default function PatilGroupChatWidget() {
               minHeight: 0,
             }}
           >
-            {/* Header */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "13px 16px",
-                background: "linear-gradient(120deg, #8C2622, #6E1B18)",
-                flexShrink: 0,
-                position: "relative",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <LogoBadge size={34} />
-                <div>
-                  <span
-                    style={{
-                      fontFamily: "'Space Grotesk', sans-serif",
-                      fontWeight: 600,
-                      fontSize: 14,
-                      color: "#FFF6EA",
-                      display: "block",
-                      lineHeight: 1.2,
-                    }}
-                  >
-                    {BOT_NAME}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      color: "rgba(255,246,234,0.65)",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 4,
-                      marginTop: 2,
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: "50%",
-                        background: status === "error" ? "#F97316" : "#4ADE80",
-                        display: "inline-block",
-                        flexShrink: 0,
-                      }}
-                    />
-                    {status === "thinking" ? "Typing…" : status === "error" ? "Error" : "Online"}
-                  </span>
-                </div>
-              </div>
-
-              <div style={{ display: "flex", alignItems: "center", gap: 10, position: "relative" }}>
-                <button
-                  className="pchat-btn"
-                  onClick={() => setMenuOpen((v) => !v)}
-                  style={{ color: "#FFF6EA", padding: 2, display: "flex" }}
-                  title="More options"
-                >
-                  <Icon.Dots />
-                </button>
-                <button
-                  className="pchat-btn"
-                  onClick={() => { setOpen(false); setMenuOpen(false); }}
-                  style={{ color: "#FFF6EA", padding: 2, display: "flex" }}
-                  title="Close"
-                >
-                  <Icon.Close />
-                </button>
-
-                {menuOpen && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      top: 32,
-                      right: 0,
-                      background: "#FFFFFF",
-                      border: "1px solid #EFE3D6",
-                      borderRadius: 10,
-                      boxShadow: "0 12px 30px rgba(0,0,0,0.18)",
-                      zIndex: 10,
-                      minWidth: 130,
-                      overflow: "hidden",
-                    }}
-                  >
-                    <button
-                      onClick={clearChat}
-                      style={{
-                        width: "100%",
-                        textAlign: "left",
-                        padding: "10px 14px",
-                        background: "none",
-                        border: "none",
-                        cursor: "pointer",
-                        fontSize: 13,
-                        color: "#2B231F",
-                        fontFamily: "'Inter', sans-serif",
-                      }}
-                    >
-                      Clear chat
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Message list */}
-            <div
-              ref={scrollRef}
-              className="pchat-messages pchat-scroll"
-              data-lenis-prevent
-            >
-              {messages.map((m, idx) => {
-                const isUser = m.role === "user";
-                const isLastBot = !isUser && idx === messages.length - 1;
-                const isTyping = isLastBot && status === "thinking" && m.content === "";
-                const shouldShowApplyForm = !isUser && !isTyping && Boolean(m.showApplyForm);
-
-                return (
-                  <div
-                    key={m.id}
-                    style={{ display: "flex", justifyContent: isUser ? "flex-end" : "flex-start" }}
-                  >
-                    <div style={{ maxWidth: shouldShowApplyForm ? "96%" : "84%" }}>
-                      <div
-                        style={{
-                          background: isUser ? "linear-gradient(135deg, #F0A527, #D9860F)" : "#EDEAE6",
-                          color: isUser ? "#3A1C08" : "#2B231F",
-                          padding: "10px 13px",
-                          borderRadius: isUser ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
-                          fontSize: 13,
-                          lineHeight: 1.55,
-                          whiteSpace: "pre-wrap",
-                          wordBreak: "break-word",
-                          fontWeight: isUser ? 500 : 400,
-                        }}
-                      >
-                        {isTyping ? (
-                          <div style={{ display: "flex", gap: 4, padding: "2px 0" }}>
-                            {[0, 1, 2].map((i) => (
-                              <span
-                                key={i}
-                                style={{
-                                  width: 6,
-                                  height: 6,
-                                  borderRadius: "50%",
-                                  background: "#8A8078",
-                                  display: "inline-block",
-                                  animation: `p-dot 1s ease-in-out ${i * 0.18}s infinite`,
-                                }}
-                              />
-                            ))}
-                          </div>
-                        ) : (
-                          formatContent(m.content)
-                        )}
-                      </div>
-
-                      {/* Career Application Form displayed inline if requested */}
-                      {shouldShowApplyForm && (
-                        <InlineCareerApplyForm
-                          prefilledPosition={m.prefilledPosition}
-                          onSubmitted={scrollToBottom}
-                        />
-                      )}
-
-                      {/* Sources intentionally hidden per user requirements */}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Input bar */}
-            <div style={{ padding: "8px 12px 14px", flexShrink: 0 }}>
+            {/* Header: Chat Mode */}
+            {viewMode === "chat" ? (
               <div
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 6,
-                  background: "#FFFFFF",
-                  border: "1.5px solid #EFE3D6",
-                  borderRadius: 999,
-                  padding: "4px 6px 4px 14px",
+                  justifyContent: "space-between",
+                  padding: "13px 16px",
+                  background: "linear-gradient(120deg, #8C2622, #6E1B18)",
+                  flexShrink: 0,
+                  position: "relative",
                 }}
               >
-                <textarea
-                  ref={textareaRef}
-                  className="pchat-input"
-                  value={input}
-                  onChange={(e) => { setInput(e.target.value); resizeTextarea(); }}
-                  onKeyDown={handleKeyDown}
-                  rows={1}
-                  placeholder="Ask about products, plants, or jobs…"
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <LogoBadge size={34} />
+                  <div>
+                    <span
+                      style={{
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        fontWeight: 600,
+                        fontSize: 14,
+                        color: "#FFF6EA",
+                        display: "block",
+                        lineHeight: 1.2,
+                      }}
+                    >
+                      {BOT_NAME}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        color: "rgba(255,246,234,0.65)",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 4,
+                        marginTop: 2,
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: "50%",
+                          background: status === "error" ? "#F97316" : "#4ADE80",
+                          display: "inline-block",
+                          flexShrink: 0,
+                        }}
+                      />
+                      {status === "thinking" ? "Typing…" : status === "error" ? "Error" : "Online"}
+                    </span>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", gap: 7, position: "relative" }}>
+                  {/* Chat History Button */}
+                  <button
+                    className="pchat-btn"
+                    onClick={() => {
+                      setViewMode("history");
+                      setMenuOpen(false);
+                      setSessions(getStoredSessions());
+                    }}
+                    style={{
+                      color: "#FFF6EA",
+                      padding: "4px 8px",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 5,
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      background: "rgba(255,255,255,0.14)",
+                      borderRadius: 999,
+                      border: "1px solid rgba(255,255,255,0.20)",
+                      cursor: "pointer",
+                    }}
+                    title="View Chat History"
+                    aria-label="View Chat History"
+                  >
+                    <Icon.History />
+                    <span>History</span>
+                    {sessions.length > 0 && (
+                      <span
+                        style={{
+                          background: "#F0A527",
+                          color: "#2E1404",
+                          fontSize: 9.5,
+                          fontWeight: 700,
+                          borderRadius: 999,
+                          padding: "1px 5px",
+                          minWidth: 14,
+                          textAlign: "center",
+                          lineHeight: "13px",
+                        }}
+                      >
+                        {sessions.length}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    className="pchat-btn"
+                    onClick={() => setMenuOpen((v) => !v)}
+                    style={{ color: "#FFF6EA", padding: 2, display: "flex" }}
+                    title="More options"
+                  >
+                    <Icon.Dots />
+                  </button>
+                  <button
+                    className="pchat-btn"
+                    onClick={() => { setOpen(false); setMenuOpen(false); }}
+                    style={{ color: "#FFF6EA", padding: 2, display: "flex" }}
+                    title="Close"
+                  >
+                    <Icon.Close />
+                  </button>
+
+                  {menuOpen && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: 32,
+                        right: 0,
+                        background: "#FFFFFF",
+                        border: "1px solid #EFE3D6",
+                        borderRadius: 12,
+                        boxShadow: "0 12px 30px rgba(0,0,0,0.18)",
+                        zIndex: 10,
+                        minWidth: 155,
+                        overflow: "hidden",
+                        padding: "4px 0",
+                      }}
+                    >
+                      <button
+                        onClick={() => {
+                          setViewMode("history");
+                          setMenuOpen(false);
+                          setSessions(getStoredSessions());
+                        }}
+                        style={{
+                          width: "100%",
+                          textAlign: "left",
+                          padding: "9px 14px",
+                          background: "none",
+                          border: "none",
+                          cursor: "pointer",
+                          fontSize: 12.5,
+                          color: "#2B231F",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          fontFamily: "'Inter', sans-serif",
+                        }}
+                      >
+                        <Icon.History style={{ color: "#8C2622" }} />
+                        <span>Chat History</span>
+                      </button>
+                      <button
+                        onClick={startNewChat}
+                        style={{
+                          width: "100%",
+                          textAlign: "left",
+                          padding: "9px 14px",
+                          background: "none",
+                          border: "none",
+                          cursor: "pointer",
+                          fontSize: 12.5,
+                          color: "#2B231F",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          fontFamily: "'Inter', sans-serif",
+                        }}
+                      >
+                        <Icon.Plus style={{ color: "#8C2622" }} />
+                        <span>New Chat</span>
+                      </button>
+                      <div style={{ height: 1, background: "#EFE3D6", margin: "3px 0" }} />
+                      <button
+                        onClick={clearChat}
+                        style={{
+                          width: "100%",
+                          textAlign: "left",
+                          padding: "9px 14px",
+                          background: "none",
+                          border: "none",
+                          cursor: "pointer",
+                          fontSize: 12.5,
+                          color: "#DC2626",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          fontFamily: "'Inter', sans-serif",
+                        }}
+                      >
+                        <Icon.Trash style={{ color: "#DC2626" }} />
+                        <span>Clear this chat</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              /* Header: History Mode */
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  padding: "13px 16px",
+                  background: "linear-gradient(120deg, #8C2622, #6E1B18)",
+                  flexShrink: 0,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <button
+                    className="pchat-btn"
+                    onClick={() => setViewMode("chat")}
+                    style={{
+                      color: "#FFF6EA",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: 32,
+                      height: 32,
+                      borderRadius: "50%",
+                      background: "rgba(255,255,255,0.14)",
+                      cursor: "pointer",
+                    }}
+                    title="Back to current chat"
+                    aria-label="Back to current chat"
+                  >
+                    <Icon.ArrowLeft />
+                  </button>
+                  <div>
+                    <span
+                      style={{
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        fontWeight: 600,
+                        fontSize: 14,
+                        color: "#FFF6EA",
+                        display: "block",
+                        lineHeight: 1.2,
+                      }}
+                    >
+                      Chat History
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        color: "rgba(255,246,234,0.7)",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 4,
+                        marginTop: 2,
+                      }}
+                    >
+                      <Icon.Device />
+                      Saved on this device
+                    </span>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <button
+                    onClick={startNewChat}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 5,
+                      background: "linear-gradient(135deg, #F0A527, #D9860F)",
+                      color: "#2E1404",
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      padding: "5px 11px",
+                      borderRadius: 999,
+                      border: "none",
+                      cursor: "pointer",
+                      boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
+                    }}
+                    title="Start a new chat conversation"
+                  >
+                    <Icon.Plus />
+                    <span>New Chat</span>
+                  </button>
+                  <button
+                    className="pchat-btn"
+                    onClick={() => { setOpen(false); setMenuOpen(false); }}
+                    style={{ color: "#FFF6EA", padding: 2, display: "flex" }}
+                    title="Close"
+                  >
+                    <Icon.Close />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Panel Body: Chat Mode vs History Mode */}
+            {viewMode === "chat" ? (
+              <>
+                {/* Message list */}
+                <div
+                  ref={scrollRef}
+                  className="pchat-messages pchat-scroll"
+                  data-lenis-prevent
+                >
+                  {/* Subtle top indicator if user has active questions */}
+                  {hasUserMessages && (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        background: "#F3ECE3",
+                        border: "1px solid #E5D9CB",
+                        borderRadius: 8,
+                        padding: "5px 9px",
+                        fontSize: 11,
+                        color: "#6B5E55",
+                        marginBottom: 4,
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 5, overflow: "hidden" }}>
+                        <Icon.History style={{ color: "#8C2622", flexShrink: 0 }} />
+                        <span style={{ textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
+                          Saved to this device
+                        </span>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                        <button
+                          onClick={() => {
+                            setViewMode("history");
+                            setSessions(getStoredSessions());
+                          }}
+                          style={{
+                            background: "none",
+                            border: "none",
+                            color: "#8C2622",
+                            fontWeight: 600,
+                            fontSize: 11,
+                            cursor: "pointer",
+                            textDecoration: "underline",
+                            padding: 0,
+                          }}
+                        >
+                          View all history
+                        </button>
+                        <span style={{ color: "#C8B8A8" }}>•</span>
+                        <button
+                          onClick={startNewChat}
+                          style={{
+                            background: "none",
+                            border: "none",
+                            color: "#8C2622",
+                            fontWeight: 600,
+                            fontSize: 11,
+                            cursor: "pointer",
+                            textDecoration: "underline",
+                            padding: 0,
+                          }}
+                        >
+                          + New chat
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {messages.map((m, idx) => {
+                    const isUser = m.role === "user";
+                    const isLastBot = !isUser && idx === messages.length - 1;
+                    const isTyping = isLastBot && status === "thinking" && m.content === "";
+                    const shouldShowApplyForm = !isUser && !isTyping && Boolean(m.showApplyForm);
+
+                    return (
+                      <div
+                        key={m.id}
+                        style={{ display: "flex", justifyContent: isUser ? "flex-end" : "flex-start" }}
+                      >
+                        <div style={{ maxWidth: shouldShowApplyForm ? "96%" : "84%" }}>
+                          <div
+                            style={{
+                              background: isUser ? "linear-gradient(135deg, #F0A527, #D9860F)" : "#EDEAE6",
+                              color: isUser ? "#3A1C08" : "#2B231F",
+                              padding: "10px 13px",
+                              borderRadius: isUser ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
+                              fontSize: 13,
+                              lineHeight: 1.55,
+                              whiteSpace: "pre-wrap",
+                              wordBreak: "break-word",
+                              fontWeight: isUser ? 500 : 400,
+                            }}
+                          >
+                            {isTyping ? (
+                              <div style={{ display: "flex", gap: 4, padding: "2px 0" }}>
+                                {[0, 1, 2].map((i) => (
+                                  <span
+                                    key={i}
+                                    style={{
+                                      width: 6,
+                                      height: 6,
+                                      borderRadius: "50%",
+                                      background: "#8A8078",
+                                      display: "inline-block",
+                                      animation: `p-dot 1s ease-in-out ${i * 0.18}s infinite`,
+                                    }}
+                                  />
+                                ))}
+                              </div>
+                            ) : (
+                              formatContent(m.content)
+                            )}
+                          </div>
+
+                          {/* Career Application Form displayed inline if requested */}
+                          {shouldShowApplyForm && (
+                            <InlineCareerApplyForm
+                              prefilledPosition={m.prefilledPosition}
+                              onSubmitted={scrollToBottom}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Input bar */}
+                <div style={{ padding: "8px 12px 14px", flexShrink: 0 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      background: "#FFFFFF",
+                      border: "1.5px solid #EFE3D6",
+                      borderRadius: 999,
+                      padding: "4px 6px 4px 14px",
+                    }}
+                  >
+                    <textarea
+                      ref={textareaRef}
+                      className="pchat-input"
+                      value={input}
+                      onChange={(e) => { setInput(e.target.value); resizeTextarea(); }}
+                      onKeyDown={handleKeyDown}
+                      rows={1}
+                      placeholder="Ask about products, plants, or jobs…"
+                      style={{
+                        flex: 1,
+                        resize: "none",
+                        border: "none",
+                        background: "transparent",
+                        fontFamily: "'Inter', sans-serif",
+                        fontSize: 13,
+                        color: "#2B231F",
+                        padding: "7px 0",
+                        maxHeight: 100,
+                      }}
+                    />
+                    <button
+                      onClick={send}
+                      disabled={!input.trim() || status === "thinking"}
+                      aria-label="Send"
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: "50%",
+                        border: "none",
+                        flexShrink: 0,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        background:
+                          input.trim() && status !== "thinking"
+                            ? "linear-gradient(135deg, #F0A527, #D9860F)"
+                            : "#F1E6D9",
+                        color: input.trim() && status !== "thinking" ? "#3A1C08" : "#C9BBAC",
+                        cursor: input.trim() && status !== "thinking" ? "pointer" : "not-allowed",
+                        transition: "background 0.2s",
+                      }}
+                    >
+                      <Icon.Send />
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              /* History Mode: Users can view what they entered */
+              <>
+                {/* Search Bar */}
+                <div style={{ padding: "10px 14px 6px", flexShrink: 0 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      background: "#FFFFFF",
+                      border: "1.2px solid #E6D8CA",
+                      borderRadius: 999,
+                      padding: "6px 12px",
+                    }}
+                  >
+                    <Icon.Search style={{ color: "#8C2622", flexShrink: 0 }} />
+                    <input
+                      type="text"
+                      value={historySearch}
+                      onChange={(e) => setHistorySearch(e.target.value)}
+                      placeholder="Search what you entered..."
+                      style={{
+                        border: "none",
+                        outline: "none",
+                        background: "transparent",
+                        fontSize: 12,
+                        color: "#2B231F",
+                        width: "100%",
+                        fontFamily: "'Inter', sans-serif",
+                      }}
+                    />
+                    {historySearch && (
+                      <button
+                        onClick={() => setHistorySearch("")}
+                        style={{
+                          background: "none",
+                          border: "none",
+                          color: "#9A8E85",
+                          cursor: "pointer",
+                          padding: 0,
+                          display: "flex",
+                          alignItems: "center",
+                          fontSize: 14,
+                        }}
+                        title="Clear search"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Sessions List */}
+                <div
+                  className="pchat-scroll"
+                  data-lenis-prevent
                   style={{
                     flex: 1,
-                    resize: "none",
-                    border: "none",
-                    background: "transparent",
-                    fontFamily: "'Inter', sans-serif",
-                    fontSize: 13,
-                    color: "#2B231F",
-                    padding: "7px 0",
-                    maxHeight: 100,
-                  }}
-                />
-                <button
-                  onClick={send}
-                  disabled={!input.trim() || status === "thinking"}
-                  aria-label="Send"
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: "50%",
-                    border: "none",
-                    flexShrink: 0,
+                    overflowY: "auto",
+                    padding: "8px 14px 12px",
                     display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    background:
-                      input.trim() && status !== "thinking"
-                        ? "linear-gradient(135deg, #F0A527, #D9860F)"
-                        : "#F1E6D9",
-                    color: input.trim() && status !== "thinking" ? "#3A1C08" : "#C9BBAC",
-                    cursor: input.trim() && status !== "thinking" ? "pointer" : "not-allowed",
-                    transition: "background 0.2s",
+                    flexDirection: "column",
+                    gap: 9,
+                    minHeight: 0,
                   }}
                 >
-                  <Icon.Send />
-                </button>
-              </div>
-            </div>
+                  {filteredSessions.length === 0 ? (
+                    <div
+                      style={{
+                        margin: "auto",
+                        textAlign: "center",
+                        padding: "30px 16px",
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        gap: 10,
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: 50,
+                          height: 50,
+                          borderRadius: "50%",
+                          background: "#F5ECE1",
+                          border: "1.5px solid #E6D8CA",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          color: "#8C2622",
+                        }}
+                      >
+                        <Icon.History style={{ width: 22, height: 22 }} />
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: 13.5, color: "#2B231F" }}>
+                          {historySearch ? "No Matching Questions Found" : "No Chat History Yet"}
+                        </div>
+                        <div style={{ fontSize: 12, color: "#7A6E65", marginTop: 4, maxWidth: 260, lineHeight: 1.45 }}>
+                          {historySearch
+                            ? `We couldn't find any questions matching "${historySearch}".`
+                            : "Ask questions about products, plants, or jobs and your conversation history will be saved here on your device."}
+                        </div>
+                      </div>
+                      {historySearch ? (
+                        <button
+                          onClick={() => setHistorySearch("")}
+                          style={{
+                            marginTop: 4,
+                            padding: "6px 14px",
+                            background: "#FFFFFF",
+                            border: "1.2px solid #D6C7B8",
+                            borderRadius: 999,
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            color: "#8C2622",
+                            cursor: "pointer",
+                          }}
+                        >
+                          Clear search
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => setViewMode("chat")}
+                          style={{
+                            marginTop: 6,
+                            padding: "7px 16px",
+                            background: "linear-gradient(135deg, #F0A527, #D9860F)",
+                            color: "#2E1404",
+                            borderRadius: 999,
+                            border: "none",
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            boxShadow: "0 2px 8px rgba(217,134,15,0.35)",
+                          }}
+                        >
+                          Start Asking Questions
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    filteredSessions.map((session) => {
+                      const isActive = session.id === conversationId;
+                      const firstPrompt = session.firstUserPrompt || session.title;
+                      const assistantMessages = session.messages.filter((m) => m.role === "assistant" && m.content);
+                      const lastAssistantMsg = assistantMessages[assistantMessages.length - 1];
+                      const previewSnippet = lastAssistantMsg
+                        ? lastAssistantMsg.content.slice(0, 95).replace(/\n/g, " ") + (lastAssistantMsg.content.length > 95 ? "…" : "")
+                        : "";
+
+                      return (
+                        <div
+                          key={session.id}
+                          className={`pchat-history-card ${isActive ? "is-active" : ""}`}
+                          onClick={() => selectSession(session)}
+                          style={{
+                            padding: "11px 13px",
+                            borderRadius: 14,
+                            cursor: "pointer",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 6,
+                            boxShadow: "0 2px 6px rgba(110,27,24,0.04)",
+                          }}
+                        >
+                          {/* Top Row: User query & active badge */}
+                          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 7, flex: 1, minWidth: 0 }}>
+                              <span style={{ color: "#D9860F", flexShrink: 0, marginTop: 1 }}>
+                                <Icon.ChatPrompt />
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: 12.5,
+                                  fontWeight: 600,
+                                  color: "#2B231F",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                }}
+                                title={firstPrompt}
+                              >
+                                {firstPrompt}
+                              </span>
+                            </div>
+                            {isActive && (
+                              <span
+                                style={{
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                  background: "#FEF3C7",
+                                  color: "#92400E",
+                                  border: "1px solid #FDE68A",
+                                  padding: "2px 7px",
+                                  borderRadius: 999,
+                                  flexShrink: 0,
+                                }}
+                              >
+                                Current
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Response snippet */}
+                          {previewSnippet && (
+                            <div
+                              style={{
+                                fontSize: 11.5,
+                                color: "#6B5E55",
+                                lineHeight: 1.35,
+                                overflow: "hidden",
+                                display: "-webkit-box",
+                                WebkitLineClamp: 2,
+                                WebkitBoxOrient: "vertical",
+                                paddingLeft: 20,
+                              }}
+                            >
+                              {previewSnippet}
+                            </div>
+                          )}
+
+                          {/* Bottom Row: Timestamp, msg count, delete */}
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              fontSize: 10.5,
+                              color: "#8A7D73",
+                              paddingLeft: 20,
+                              marginTop: 2,
+                            }}
+                          >
+                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                              <span>{formatHistoryTimestamp(session.updatedAt || session.createdAt)}</span>
+                              <span>•</span>
+                              <span>{session.messages.length} messages</span>
+                            </div>
+
+                            <button
+                              className="pchat-btn pchat-history-delete"
+                              onClick={(e) => handleDeleteSession(session.id, e)}
+                              title="Delete this chat"
+                              aria-label="Delete this chat"
+                              style={{
+                                padding: "3px 5px",
+                                borderRadius: 6,
+                                color: "#9A8E85",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                            >
+                              <Icon.Trash />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* History Footer */}
+                {sessions.length > 0 && (
+                  <div
+                    style={{
+                      padding: "8px 14px",
+                      borderTop: "1px solid #EFE3D6",
+                      background: "#F7F0E7",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      fontSize: 11,
+                      color: "#7A6E65",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <span>{sessions.length} saved conversation{sessions.length === 1 ? "" : "s"}</span>
+                    <button
+                      onClick={handleClearAllHistory}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "#DC2626",
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        textDecoration: "underline",
+                        padding: 0,
+                      }}
+                    >
+                      Clear all history
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
 

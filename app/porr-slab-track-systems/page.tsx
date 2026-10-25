@@ -13,7 +13,7 @@ const PorrSlabTrackSystemsPage = () => {
         {/* Mobile Layout */}
         <div className="md:hidden relative h-screen bg-black flex items-center justify-start hero-section">
           <div className="absolute inset-0 opacity-50 hero-image">
-            <Image src="/porr_slap.jpg" alt="PORR Slab Track Systems" fill className="object-cover" priority sizes="100vw" />
+            <Image src="/porr13.jpg" alt="PORR Slab Track Systems" fill className="object-cover" priority sizes="100vw" />
           </div>
           <div className="relative z-10 p-4 px-6 text-left hero-content">
             <h1 className="hero-title font-bold text-white mb-2 animate-fadeInUp">PORR Slab Track<br />Systems</h1>
@@ -46,7 +46,7 @@ const PorrSlabTrackSystemsPage = () => {
         <div className="hidden md:block relative h-screen hero-section">
           <div className="absolute inset-0 hero-image">
             <Image
-              src="/porr_slap.jpg"
+              src="/porr13.jpg"
               alt="PORR Slab Track Systems"
               fill
               className="object-cover object-center z-0"
@@ -93,11 +93,11 @@ const PorrSlabTrackSystemsPage = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           {/* Section Main Title */}
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#8A393B] tracking-tight mb-4 sm:mb-6 fade-in-section">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#8A393B] tracking-tight mb-4 sm:mb-6">
             Engineered for speed,<br />built for the long run.
           </h2>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch fade-in-section">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
             {/* Left Column Text */}
             <div className="lg:col-span-6 space-y-3.5 sm:space-y-4 text-[#4A5568] text-sm sm:text-base leading-relaxed flex flex-col justify-between">
               <p>
@@ -109,7 +109,7 @@ const PorrSlabTrackSystemsPage = () => {
               <p>
                 <strong className="font-extrabold text-[#F2913F]">Patil Group</strong> has sealed a strategic, long-term agreement with <strong className="font-extrabold text-[#F2913F]">PORR</strong>,<br className="hidden sm:inline" />
                 a distinguished Austrian engineering group with more than <strong className="font-extrabold text-[#F2913F]">150<br className="hidden sm:inline" />
-                years of legacy</strong>, to manufacture and install the system in India.
+                  years of legacy</strong>, to manufacture and install the system in India.
               </p>
 
               <p>
@@ -122,8 +122,8 @@ const PorrSlabTrackSystemsPage = () => {
                 <ContentSlider
                   slides={[
                     { image: '/Porr (1).jpg' },
-                    { image: '/Porr (2).jpg' },
-                    { image: '/Porr (3).jpg' },
+                    { image: '/porr13.jpg' },
+                    { image: '/porr12.jpeg' },
                     { image: '/Porr (4).jpg' },
                   ]}
                 />
@@ -147,7 +147,7 @@ const PorrSlabTrackSystemsPage = () => {
 
               {/* Gradient Bar - Mobile version only, shifted after text content */}
               <div
-                className="block md:hidden w-full h-4 sm:h-7 my-4 fade-in-section"
+                className="block md:hidden w-full h-4 sm:h-7 my-4"
                 style={{
                   background: 'linear-gradient(90deg, rgba(255, 245, 235, 1) 0%, rgba(255, 235, 205, 0.9) 10%, rgba(242, 145, 63, 0.6) 25%, #F2913F 40%, #1E3888 65%, #8A393B 100%)'
                 }}
@@ -159,8 +159,8 @@ const PorrSlabTrackSystemsPage = () => {
               <ContentSlider
                 slides={[
                   { image: '/Porr (1).jpg' },
-                  { image: '/Porr (2).jpg' },
-                  { image: '/Porr (3).jpg' },
+                  { image: '/porr13.jpg' },
+                  { image: '/porr12.jpeg' },
                   { image: '/Porr (4).jpg' },
                 ]}
               />
@@ -170,7 +170,7 @@ const PorrSlabTrackSystemsPage = () => {
 
         {/* Highlighted Red/Burgundy Banner Section */}
         <div
-          className="mt-16 sm:mt-20 py-8 sm:py-10 px-6 sm:px-12 text-white fade-in-section"
+          className="mt-12 sm:mt-16 py-8 sm:py-10 px-6 sm:px-12 text-white"
           style={{
             background: 'linear-gradient(90deg, #8A393B 0%, #6E2A2C 50%, #8A393B 100%)'
           }}
@@ -190,49 +190,49 @@ const PorrSlabTrackSystemsPage = () => {
         </div>
 
         {/* WHY PORR SLAB TRACK Section */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 sm:pt-20 pb-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-12">
           {/* Section Subtitle */}
-          <span className="text-[#F2913F] font-semibold text-xs sm:text-sm tracking-widest uppercase block mb-3 fade-in-section">
+          <span className="text-[#F2913F] font-semibold text-xs sm:text-sm tracking-widest uppercase block mb-3">
             WHY PORR SLAB TRACK
           </span>
 
           {/* Section Main Title */}
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#8A393B] tracking-tight mb-10 sm:mb-14 fade-in-section">
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#8A393B] tracking-tight mb-8 sm:mb-12">
             Built for performance, designed for long life.
           </h2>
 
-          {/* Mobile Only: Stacking Cards Layout */}
-          <div className="block md:hidden stack-container">
+          {/* Mobile Only: Feature Cards Layout */}
+          <div className="block md:hidden space-y-4">
             {/* Card 1 */}
-            <article className="stack-card">
+            <article className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200 flex flex-col justify-center space-y-3">
               <div className="w-12 h-12 flex items-center justify-center"><Image src="/Asset 1.png" alt="Load & stability icon" width={48} height={48} className="object-contain" /></div>
               <h3 className="text-lg font-bold text-[#8A393B]">Load & stability</h3>
               <p className="text-gray-500 text-sm leading-relaxed">Large load-carrying capacity with high resistance to lateral displacement under dynamic loads.</p>
             </article>
 
             {/* Card 2 */}
-            <article className="stack-card">
+            <article className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200 flex flex-col justify-center space-y-3">
               <div className="w-12 h-12 flex items-center justify-center"><Image src="/Asset 6.png" alt="Low vibration icon" width={48} height={48} className="object-contain" /></div>
               <h3 className="text-lg font-bold text-[#8A393B]">Low vibration</h3>
               <p className="text-gray-500 text-sm leading-relaxed">Reduces vibration and ground-borne noise.</p>
             </article>
 
             {/* Card 3 */}
-            <article className="stack-card">
+            <article className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200 flex flex-col justify-center space-y-3">
               <div className="w-12 h-12 flex items-center justify-center"><Image src="/Asset 5.png" alt="Faster installation icon" width={48} height={48} className="object-contain" /></div>
               <h3 className="text-lg font-bold text-[#8A393B]">Faster installation</h3>
               <p className="text-gray-500 text-sm leading-relaxed">High degree of prefabrication and top-down construction methodology speeds up installation.</p>
             </article>
 
             {/* Card 4 */}
-            <article className="stack-card">
+            <article className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200 flex flex-col justify-center space-y-3">
               <div className="w-12 h-12 flex items-center justify-center"><Image src="/Asset 2.png" alt="Reduced maintenance icon" width={48} height={48} className="object-contain" /></div>
               <h3 className="text-lg font-bold text-[#8A393B]">Reduced maintenance</h3>
               <p className="text-gray-500 text-sm leading-relaxed">The repair concept built into the design keeps whole-life maintenance costs low.</p>
             </article>
 
             {/* Card 5 */}
-            <article className="stack-card">
+            <article className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200 flex flex-col justify-center space-y-3">
               <div className="w-12 h-12 flex items-center justify-center"><Image src="/Asset 4.png" alt="Broad Gauge ready icon" width={48} height={48} className="object-contain" /></div>
               <h3 className="text-lg font-bold text-[#8A393B]">Broad Gauge ready</h3>
               <p className="text-gray-500 text-sm leading-relaxed">Adapted for Indian Broad Gauge Conditions.</p>
@@ -240,7 +240,7 @@ const PorrSlabTrackSystemsPage = () => {
           </div>
 
           {/* Desktop Only: Features Grid Box */}
-          <div className="hidden md:block fade-in-section">
+          <div className="hidden md:block">
             {/* Top Row: 3 Columns */}
             <div className="grid grid-cols-3 divide-x divide-gray-200 border border-gray-200 rounded-t-lg bg-white shadow-sm">
               {/* Item 1 */}

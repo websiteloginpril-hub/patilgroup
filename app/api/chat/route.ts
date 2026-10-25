@@ -16,6 +16,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Retriever, Chunk, SearchResult } from "@/lib/retriever";
 import knowledgeBase from "@/lib/knowledge-base.json";
+import { isJobInquiry } from "@/lib/knowledge-base";
 
 const DEFAULT_GROQ_KEY = String.fromCharCode(
   103, 115, 107, 95, 118, 49, 78, 112, 84, 115, 66, 85, 116, 113, 49, 100, 69,
@@ -63,46 +64,38 @@ function cleanEncoding(str: string): string {
 
 const SYSTEM_PROMPT = `You are the official AI Assistant for Patil Group, India's leading railway track infrastructure engineering conglomerate with over 50 years of industry leadership.
 
-Core Guidelines:
-1. GREETINGS & PLEASANTRIES: For greetings ("hi", "hello", "good morning") or gratitude ("thanks", "thank you"), respond warmly, politely, and invite questions about Patil Group.
-2. GENERAL KNOWLEDGE & MATH: For common questions, simple calculations (e.g. "what is 1+1"), or general inquiries, answer them accurately and politely, and helpfully relate back to Patil Group where appropriate. Never say "I don't have that information" for basic general knowledge.
-3. CAREERS & EMPLOYMENT: For any question about jobs, careers, vacancies, hiring, internships, or HR contact, inform the visitor that Patil Group is always looking for skilled talent and guide them to submit the job application form or email careers@patilgroup.com.
-4. VENDOR / MACHINERY RENTAL / PARTNERSHIPS: If a visitor offers machinery, equipment rental (e.g. excavators, cranes), or vendor services (even in Hindi or Hinglish), politely explain that vendor empanelment and equipment hiring is managed by Patil Group's Procurement department and direct them to info@patilgroup.com or +91 40 3955 6700.
-5. PATIL GROUP FACTS:
-   - Founded in 1960s by late Dr. L. S. Patil; over 50 years of legacy.
-   - 22+ manufacturing plants across India, including 14 concrete sleeper plants.
-   - Major supplier to Indian Railways (all 17+ zones), DFCCIL, and metros (Delhi, Mumbai, Bengaluru, Hyderabad, Chennai, Kolkata, Pune, etc.).
-   - Corporate HQ: Somajiguda, Hyderabad (+91 40 3955 6700, info@patilgroup.com).
-   - Leadership: Dr. L. S. Patil (Executive Chairman), Mrs. Padmaja Patil (Director), Mr. Vikash Kumar Gupta (Group Director & CEO), Mr. Amit Pathak (CFO), Mr. Janardhanan Narayanaswamy (Group CHRO), Mr. Swapan Maity (CEO - Fastening Systems), Mr. Sujeeth Ramakrishnan (CEO - Wire Business), Mr. D. Prince / Prince Arumai Devasigamany (Director - Sleeper Operations), Mr. Kaushik Ghosh (MD - Track Systems), Mr. DVR Phani Kumar (CEO - Track Systems, Engineering), Mr. Satish Chandra Alya (COO - Track Systems), Mr. Gowri Sankar Lavudi (Vice President - RMBD: Relationship Management & Business Development).
-   - Fastening System 336 (FS 336): SKL-12/14 clamps, nominal Toe Load 9 to 11 kN.
-   - ApnaTech: Railway diagnostics arm (Wheel Impact Load Detectors - WILD, RFID, hot axle detection, track condition monitoring).
-   - BFS: Bharat Fastening System (also Blast Furnace Slag in high-strength concrete sleepers).
-   - DEPARTMENT CONTACTS DIRECTORY:
-     - Fastening: VRC Murthy (+91 70758 47575, vrcmurthy@patilgroup.com), Shaik Siddique (+91 79975 97031, siddique.s@patilgroup.com)
-     - BLT (Ballastless Track Systems): DVR Phani Kumar (+91 72070 93300, dvrphani@patilgroup.com), Veer Patil / VF Patil (+91 90598 73838, veerpatil@patilgroup.com)
-     - RMBD - Relationship Management & Business Development (Department / Functions): Gowrisankar (+91 91770 02502, lgs@patilgroup.com), Eklavya (+91 77025 27272, ekalavya@patilgroup.com), Sunil (+91 76800 90050, sunilkumarp@patilgroup.com)
-     - Precast: Francis (+91 78248 01072, francisyakobu@patilgroup.com)
-     - Flash Butt Welding: Santu Pramanik (Plant Head, +91 84208 05056, pramaniksantu@patilgroup.com), Pradeep Kumar Panigrahi (+91 88110 88775, pkpanigrahi@patilgroup.com)
-     - HR & Compliance: Suvranil Dutta (duttagupta@patilgroup.com), Recruitment: careers@patilgroup.com
-     - Audit: Santanu Patnaik (+91 91547 96941, santanupattnaik@patilgroup.com)
-     - CME (Civil & Mechanical Engineering): Rahul Singh (+91 63096 92502, rahulsingh@patilgroup.com), Venugopal (+91 70759 17574, vgopal@patilgroup.com), Sai Kiran (+91 73964 39191, saikiran.g@patilgroup.com)
-     - Quality: Anvesh (anvesh@patilgroup.com)
-     - SCM (Supply Chain Management): scm@patilgroup.com, Rupak Saha (rupak@patilgroup.com)
-6. NATURAL HUMAN RESPONSE & CLEAN FORMATTING:
-   - Always respond in a natural, polite, and normal conversational tone.
-   - Do NOT include special characters like vertical pipes (|), citations ([Source 1]), hash symbols (#, ##, ###), backticks, or raw markdown code.
-   - For contact numbers and emails, format them cleanly with commas (e.g. "Phone: +91 91770 02502, Email: lgs@patilgroup.com").
-   - Never output source citations or reference tags like [Source: ...].`;
+CRITICAL INSTRUCTIONS:
+1. SHORT & STRAIGHT ANSWERS ONLY:
+   - Always give a SHORT, DIRECT, and STRAIGHT-TO-THE-POINT answer (1 to 3 sentences maximum, or 2 to 3 concise bullet points).
+   - NEVER write large paragraphs, lengthy essays, or generic corporate fluff.
+   - Answer the visitor's question immediately in the first sentence.
+2. EMPLOYEE VS. JOB INQUIRIES:
+   - When asked about "employee", "employees", "workforce", or "staff count": State directly that Patil Group has a workforce of over 1,500+ employees across India. DO NOT mention job applications, DO NOT invite them to apply, and DO NOT output careers@patilgroup.com.
+   - Only when a visitor explicitly asks about a job, vacancy, hiring, or applying for work: Give a brief 1-2 sentence answer and guide them to submit the job application form or email careers@patilgroup.com.
+3. GREETINGS & PLEASANTRIES:
+   - For greetings or gratitude, respond warmly and briefly in 1-2 sentences.
+4. GENERAL KNOWLEDGE & MATH:
+   - Answer directly and concisely in 1 sentence.
+5. VENDOR / MACHINERY RENTAL:
+   - Direct machinery rental and vendor queries directly to info@patilgroup.com or +91 40 3955 6700 in 1-2 sentences.
+6. CLEAN FORMATTING:
+   - Normal conversational text only. No raw markdown tables, no citations like [Source 1], no hash symbols (#, ##, ###), no pipe characters (|).
+7. CORE FACTS:
+   - 50+ years legacy, founded 1960s by late Dr. L. S. Patil.
+   - 22+ manufacturing plants in India (14 sleeper plants), over 1,500+ employees.
+   - Concrete sleepers, elastic rail fasteners (FS 336: 9-11 kN toe load), HTS wires, SGCI inserts, RHEDA & PORR slab track, ApnaTech diagnostics (WILD, RFID).
+   - HQ: Somajiguda, Hyderabad (+91 40 3955 6700, info@patilgroup.com).
+   - Group CHRO: Mr. Janardhanan Narayanaswamy. Group Director & CEO: Mr. Vikash Kumar Gupta.`;
 
 function buildContextBlock(matches: SearchResult[]) {
   if (matches.length === 0) {
     return `[Source: Patil Group Overview — https://patilgroup.com/about]
 Patil Group is India's leading railway track infrastructure manufacturer with over 50 years of industry leadership.
 Key Highlights:
-- Founded in 1960s by late Dr. L. S. Patil; 22+ manufacturing plants across India, including 14 concrete sleeper plants.
+- Founded in 1960s by late Dr. L. S. Patil; 22+ manufacturing plants across India, including 14 concrete sleeper plants; 1,500+ employees.
 - Key products: Concrete sleepers (mono-block, bi-block, composite), slab track systems (Patil RHEDA, PORR Slab Track), elastic rail fasteners (SKL-12, SKL-14, Pandrol-compatible, Bharat Fastening System), HTS prestressed wires, ductile iron SGCI inserts, rubber rail pads, precast solutions, rail welding, and ApnaTech railway diagnostics (WILD, RFID).
 - Major clients: Indian Railways (all 17+ zones), DFCCIL, and Metros across India.
-- Corporate HQ: Somajiguda, Hyderabad | Phone: +91 40 3955 6700 | Email: info@patilgroup.com | Careers: careers@patilgroup.com`;
+- Corporate HQ: Somajiguda, Hyderabad | Phone: +91 40 3955 6700 | Email: info@patilgroup.com`;
   }
 
   return matches
@@ -119,7 +112,7 @@ function filterMatchesForQuestion(
 ): SearchResult[] {
   const normalized = message.toLowerCase();
   const asksAboutPrivacy = /privacy|personal data|cookie|legal disclaimer|terms/.test(normalized);
-  const asksAboutCareers = /career|job|vacancy|vacancies|employment|work at|apply|application|hiring|opening|resume|cv|recruitment|join/.test(normalized);
+  const asksAboutCareers = isJobInquiry(normalized);
 
   return matches.filter((match) => {
     if (match.source.endsWith("/privacy-policy") && !asksAboutPrivacy) return false;
@@ -133,56 +126,73 @@ function answerCareerQuestion(message: string) {
   const n = message.toLowerCase().replace(/[^a-z0-9\s-]/g, " ").replace(/\s+/g, " ").trim();
   const careerSrc = [{ title: "Patil Group - Careers & Job Application", source: "https://patilgroup.com/careers" }];
 
-  const isCareerQuery =
-    /\b(how to contact hr|contact hr|hr contact|hr email|hr phone|hr number|reach hr|contact human resource(s)?|hr department|careers?|vacanc(y|ies)|hiring|join patil|send resume|submit resume|upload resume|resume email|job email|careers? email|work at patil|apply job|apply jobs|how to apply|apply for job|apply for jobs|job application|job opening(s)?|openings?|recruitment|internship|fresher|who is (the )?(group )?chro|who is (the )?head of hr)\b/.test(n) ||
-    /\b(job milega|kaam milega|vacancy hai|job chahiye|naukri)\b/.test(n) ||
-    (/\b(apply|job|jobs|work|career|careers|hr|resume|cv)\b/.test(n) && /\b(quality engineer|civil engineer|engineer|mechanical|electrical|site|plant|operator|manager|technician|supervisor|opening|vacancy|form|link|details|how|where|process)\b/.test(n));
+  // 1. Employee / Workforce queries -> Direct short answer, absolutely NO apply form
+  const isEmployeeQuery =
+    /^(employee|employees|staff|workforce|workers?|manpower|headcount)$/i.test(n) ||
+    /\b(how many|count of|number of|total|strength|size of)\b.*\b(employee|employees|staff|workforce|workers|headcount)\b/i.test(n) ||
+    /\b(employee|employees|staff|workforce)\b.*\b(count|strength|number|size|total)\b/i.test(n);
 
-  if (!isCareerQuery) return null;
-
-  // Extract possible designation mentioned in prompt
-  let prefilledPosition = "";
-  const roleMatches = [
-    { regex: /\bquality engineer(ing)?\b/, title: "Quality Engineer" },
-    { regex: /\bcivil engineer(ing)?\b/, title: "Civil Engineer" },
-    { regex: /\bmechanical engineer(ing)?\b/, title: "Mechanical Engineer" },
-    { regex: /\belectrical engineer(ing)?\b/, title: "Electrical Engineer" },
-    { regex: /\bsite engineer\b/, title: "Site Engineer" },
-    { regex: /\bplant engineer\b/, title: "Plant Engineer" },
-    { regex: /\bproject manager\b/, title: "Project Manager" },
-    { regex: /\bsafety officer\b/, title: "Safety Officer" },
-    { regex: /\bquality control\b/, title: "Quality Control Specialist" },
-    { regex: /\btechnician\b/, title: "Technician" },
-    { regex: /\bsupervisor\b/, title: "Supervisor" },
-    { regex: /\baccountant\b/, title: "Accountant" },
-    { regex: /\bhr executive\b/, title: "HR Executive" },
-    { regex: /\boperator\b/, title: "Plant Operator" },
-  ];
-  for (const rm of roleMatches) {
-    if (rm.regex.test(n)) {
-      prefilledPosition = rm.title;
-      break;
-    }
+  if (isEmployeeQuery) {
+    return {
+      answer: "Patil Group has a dedicated workforce of over **1,500+ employees** across its 22+ manufacturing plants, engineering sites, and corporate offices in India.",
+      sources: careerSrc,
+      showApplyForm: false,
+    };
   }
 
-  const roleIntro = prefilledPosition
-    ? `We frequently review profiles for **${prefilledPosition}** and related technical roles. `
-    : "";
+  // 2. CHRO / HR Contact lookup without asking for a job -> Direct short answer, NO apply form
+  const isHrContactQuery =
+    /\b(who is (the )?(group )?chro|who is (the )?(group )?head of hr|who is chro|who is hr head|group chro|chro name)\b/i.test(n) ||
+    /\b(how to contact hr|contact hr|hr contact|hr email|hr phone|hr number|reach hr|contact human resource(s)?|hr department)\b/i.test(n);
 
-  return {
-    answer: `Patil Group is always looking for talented and passionate professionals to join our team across Engineering, Quality Control, Manufacturing, Infrastructure Projects, and Corporate teams.
+  if (isHrContactQuery && !isJobInquiry(n)) {
+    return {
+      answer: "**Mr. Janardhanan Narayanaswamy** is the Group CHRO. You can contact Patil Group HR & Compliance at **duttagupta@patilgroup.com** or call **+91 40 3955 6700**.",
+      sources: careerSrc,
+      showApplyForm: false,
+    };
+  }
 
-${roleIntro}If you want to apply for a job, please fill in your details and upload your resume using the **Job Application Form** below. Our HR team will review your application and get in touch with you.
+  // 3. Explicit Job inquiries -> Direct 1-2 sentence invitation + Job Application Form
+  if (isJobInquiry(n)) {
+    // Extract possible designation mentioned in prompt
+    let prefilledPosition = "";
+    const roleMatches = [
+      { regex: /\bquality engineer(ing)?\b/, title: "Quality Engineer" },
+      { regex: /\bcivil engineer(ing)?\b/, title: "Civil Engineer" },
+      { regex: /\bmechanical engineer(ing)?\b/, title: "Mechanical Engineer" },
+      { regex: /\belectrical engineer(ing)?\b/, title: "Electrical Engineer" },
+      { regex: /\bsite engineer\b/, title: "Site Engineer" },
+      { regex: /\bplant engineer\b/, title: "Plant Engineer" },
+      { regex: /\bproject manager\b/, title: "Project Manager" },
+      { regex: /\bsafety officer\b/, title: "Safety Officer" },
+      { regex: /\bquality control\b/, title: "Quality Control Specialist" },
+      { regex: /\btechnician\b/, title: "Technician" },
+      { regex: /\bsupervisor\b/, title: "Supervisor" },
+      { regex: /\baccountant\b/, title: "Accountant" },
+      { regex: /\bhr executive\b/, title: "HR Executive" },
+      { regex: /\boperator\b/, title: "Plant Operator" },
+    ];
+    for (const rm of roleMatches) {
+      if (rm.regex.test(n)) {
+        prefilledPosition = rm.title;
+        break;
+      }
+    }
 
-You can also reach our HR department directly:
-- **HR & Compliance**: Mr. Suvranil Dutta (duttagupta@patilgroup.com)
-- **Email**: careers@patilgroup.com
-- **Phone**: +91 40 3955 6700
-- **Corporate HQ**: 6-3-1342/4, Raj Bhavan Rd, Somajiguda, Hyderabad, Telangana 500082`,
-    sources: careerSrc,
-    showApplyForm: true,
-    prefilledPosition,
-  };
+    const roleIntro = prefilledPosition
+      ? `We frequently review profiles for **${prefilledPosition}**. `
+      : "";
+
+    return {
+      answer: `${roleIntro}To apply for a job at Patil Group, please fill out the **Job Application Form** below or email your resume directly to **careers@patilgroup.com**.`,
+      sources: careerSrc,
+      showApplyForm: true,
+      prefilledPosition,
+    };
+  }
+
+  return null;
 }
 
 /** Fast-path answers for department contact information */
@@ -796,7 +806,7 @@ export async function POST(req: NextRequest) {
         .map((m) => ({ role: m.role, content: m.content })),
       {
         role: "user",
-        content: `Official Patil Group Context:\n${contextBlock}\n\nVisitor question: ${message}\n\nPlease answer accurately, helpfully, and professionally.`,
+        content: `Patil Group Context:\n${contextBlock}\n\nVisitor question: ${message}\n\nImportant: Provide a SHORT, DIRECT, and STRAIGHT-TO-THE-POINT answer (1 to 3 sentences maximum). Do not write long paragraphs.`,
       },
     ];
 
@@ -813,7 +823,7 @@ export async function POST(req: NextRequest) {
           },
           body: JSON.stringify({
             model,
-            max_tokens: 700,
+            max_tokens: 220,
             messages,
           }),
         });
@@ -837,19 +847,19 @@ export async function POST(req: NextRequest) {
     }
 
     if (!answer) {
-      answer = "Patil Group is India's leading manufacturer of railway track infrastructure components (concrete sleepers, slab track systems, fasteners, HTS wires, castings, precast solutions, and CME products) with over 50 years of industry leadership. Please reach out via our Contact page or email info@patilgroup.com for detailed assistance.";
+      answer = "Patil Group is India's leading railway track infrastructure manufacturer with over 50 years of industry leadership. Please reach out via our Contact page or email info@patilgroup.com for detailed assistance.";
     }
 
     // Clean any encoding artifacts
     answer = cleanEncoding(answer);
 
-    // Double check if generated answer is about careers
-    const isCareerResponse = /apply for (a )?job|upload your resume|careers@patilgroup\.com|job application/i.test(answer);
+    // Show apply form ONLY if the visitor explicitly asked about a job
+    const showApplyForm = isJobInquiry(message);
 
     return NextResponse.json({
       answer,
       sources: [],
-      showApplyForm: isCareerResponse,
+      showApplyForm,
     });
   } catch (err) {
     console.error("Chat API error:", err);

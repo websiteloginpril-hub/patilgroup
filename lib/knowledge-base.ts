@@ -152,3 +152,37 @@ A: Job seekers can apply directly via the chatbot's built-in application form, t
 - SCM Central: scm@patilgroup.com
 - Rupak Saha: rupak@patilgroup.com
 `;
+
+/**
+ * Detects whether a visitor's message is explicitly asking about a job, vacancy,
+ * hiring, or applying for work.
+ *
+ * Explicitly excludes:
+ * - "employee", "employees", "staff", "workforce", "team size", "how many employees"
+ * - Leadership and executive queries ("who is chro", "who is ceo")
+ * - General HR department contact lookups
+ */
+export function isJobInquiry(message?: string): boolean {
+  if (!message || typeof message !== "string") return false;
+  const n = message.toLowerCase().trim();
+
+  // Exclude non-job employee / workforce / staff strength / headcount queries
+  if (
+    /^(employee|employees|staff|workforce|workers?|manpower|headcount)$/i.test(n) ||
+    /\b(how many|count of|number of|total|strength|size of)\b.*\b(employee|employees|staff|workforce|workers|headcount)\b/i.test(n) ||
+    /\b(employee|employees|staff|workforce)\b.*\b(count|strength|number|size|total)\b/i.test(n) ||
+    /\b(who is|name of)\b.*\b(chro|head of hr|hr head|ceo|director|founder|chairman)\b/i.test(n)
+  ) {
+    return false;
+  }
+
+  // Explicit job/career/application queries only
+  return (
+    /\b(job|jobs|vacancy|vacancies|hiring|opening|openings|career opportunity|career opportunities)\b/i.test(n) ||
+    /\b(apply for (a )?job|apply for jobs|applying for (a )?job|how to apply|want to apply|where to apply)\b/i.test(n) ||
+    /\b(send resume|submit resume|upload resume|share resume|send cv|submit cv|upload cv)\b/i.test(n) ||
+    /\b(job application|job opening|job vacancy|job requirement|careers? opening)\b/i.test(n) ||
+    /\b(job milega|kaam milega|vacancy hai|job chahiye|naukri chahiye|naukri)\b/i.test(n) ||
+    (/\b(apply|application)\b/i.test(n) && /\b(job|career|post|role|engineer|technician|operator|position|patil)\b/i.test(n))
+  );
+}

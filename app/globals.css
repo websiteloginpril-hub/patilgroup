@@ -2027,3 +2027,23 @@ h1, h2, h3, h4, h5, h6, p {
   top: 220px;
   z-index: 4;
 }
+
+/* News & Events Box Scrollbar */
+.news-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(242, 145, 63, 0.45) rgba(0, 0, 0, 0.04);
+}
+.news-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+.news-scrollbar::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.03);
+  border-radius: 999px;
+}
+.news-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(242, 145, 63, 0.5);
+  border-radius: 999px;
+}
+.news-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(138, 57, 59, 0.75);
+}
