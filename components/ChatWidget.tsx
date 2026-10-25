@@ -1556,66 +1556,7 @@ export default function PatilGroupChatWidget() {
                   className="pchat-messages pchat-scroll"
                   data-lenis-prevent
                 >
-                  {/* Subtle top indicator if user has active questions */}
-                  {hasUserMessages && (
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        background: "#F3ECE3",
-                        border: "1px solid #E5D9CB",
-                        borderRadius: 8,
-                        padding: "5px 9px",
-                        fontSize: 11,
-                        color: "#6B5E55",
-                        marginBottom: 4,
-                      }}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", gap: 5, overflow: "hidden" }}>
-                        <Icon.History style={{ color: "#8C2622", flexShrink: 0 }} />
-                        <span style={{ textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
-                          Saved to this device
-                        </span>
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                        <button
-                          onClick={() => {
-                            setViewMode("history");
-                            setSessions(getStoredSessions());
-                          }}
-                          style={{
-                            background: "none",
-                            border: "none",
-                            color: "#8C2622",
-                            fontWeight: 600,
-                            fontSize: 11,
-                            cursor: "pointer",
-                            textDecoration: "underline",
-                            padding: 0,
-                          }}
-                        >
-                          View all history
-                        </button>
-                        <span style={{ color: "#C8B8A8" }}>•</span>
-                        <button
-                          onClick={startNewChat}
-                          style={{
-                            background: "none",
-                            border: "none",
-                            color: "#8C2622",
-                            fontWeight: 600,
-                            fontSize: 11,
-                            cursor: "pointer",
-                            textDecoration: "underline",
-                            padding: 0,
-                          }}
-                        >
-                          + New chat
-                        </button>
-                      </div>
-                    </div>
-                  )}
+
 
                   {messages.map((m, idx) => {
                     const isUser = m.role === "user";
