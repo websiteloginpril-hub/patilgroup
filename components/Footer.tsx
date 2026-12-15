@@ -110,7 +110,7 @@ const Footer = () => {
             CIN: U60100TG1996PTC023894 | &copy; 2025 Patil Rail Infrastructure Pvt. Ltd. (PRIL) | <strong>All rights reserved.</strong>
           </p>
           <p className="mt-1 text-center text-[10px] leading-snug text-gray-400">
-            Mr. Santosh Sinha, GM - Compliance | +91 9930495226
+            Mr. Sumedh Singh | +91 7075849308 | sumedh.singh@patilgroup.com
           </p>
         </div>
       </div>
@@ -214,7 +214,7 @@ const Footer = () => {
                 <strong className="text-gray-400 font-semibold">All rights reserved.</strong>
               </p>
               <p className="text-gray-500 text-[13px] mt-1">
-                Mr. Santosh Sinha, General Manager - Compliance, Mobile: +91 9930495226
+                Mr. Sumedh Singh | +91 7075849308 | sumedh.singh@patilgroup.com
               </p>
             </div>
             {/* Orange scroll-to-top circle — right edge */}
