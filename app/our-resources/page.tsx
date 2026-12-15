@@ -81,6 +81,7 @@ const OurResourcesPage = () => {
       id: "annual-return",
       title: "Annual Return",
       pdfs: [
+        { name: "PRIL_Form MGT_7", filename: "PRIL_Form MGT_7.pdf", path: "/documents/annual-return/PRIL_Form MGT_7.pdf" },
         { name: "Annual Return FY 2024-25", filename: "Annual-Return_FY_2024-25.pdf", path: "/documents/annual-return/Annual-Return_FY_2024-25.pdf" },
         { name: "Annual Return FY 2023-24", filename: "Annual-Return_FY-2023-24.pdf", path: "/documents/annual-return/Annual-Return_FY-2023-24.pdf" },
         { name: "Annual Return FY 2022-23", filename: "Annual-Return_FY-2022-23.pdf", path: "/documents/annual-return/Annual-Return_FY-2022-23.pdf" },
@@ -92,6 +93,7 @@ const OurResourcesPage = () => {
       title: "CSR",
       pdfs: [
         { name: "CSR Policy", filename: "CSR-Policy.pdf", path: "/documents/csr/CSR-Policy.pdf" },
+        { name: "CSR Annual Action Plan_FY 2026-27", filename: "CSR Annual Action Plan_FY 2026-27.pdf", path: "/documents/csr/CSR Annual Action Plan_FY 2026-27.pdf" },
         { name: "CSR Annual Action Plan FY 2025-26", filename: "CSR-Annual-Action-Plan_FY-2025-26.pdf", path: "/documents/csr/CSR-Annual-Action-Plan_FY-2025-26.pdf" },
         { name: "CSR Annual Action Plan FY 2024-25", filename: "CSR-Annual-Action-Plan_FY-2024-25.pdf", path: "/documents/csr/CSR-Annual-Action-Plan_FY-2024-25.pdf" },
         { name: "CSR Annual Action Plan FY 2023-24", filename: "CSR-Annual-Action-Plan_FY-2023-24.pdf", path: "/documents/csr/CSR-Annual-Action-Plan_FY-2023-24.pdf" },
@@ -103,6 +105,7 @@ const OurResourcesPage = () => {
       id: "notices",
       title: "Notices",
       pdfs: [
+        { name: "PRIL AGM Notice", filename: "PRIL AGM Notice.pdf", path: "/documents/notices/PRIL AGM Notice.pdf" },
         { name: "28th AGM Notice", filename: "28th-AGM-Notice.pdf", path: "/documents/csr/28th-AGM-Notice.pdf" },
         { name: "27th AGM Notice", filename: "27th-AGM-Notice.pdf", path: "/documents/notices/27th-AGM-Notice.pdf" },
         { name: "1st EGM Notice FY 2023-24", filename: "1st-EGM-Notice_FY-2023-24.pdf", path: "/documents/notices/1st-EGM-Notice_FY-2023-24.pdf" },
@@ -132,9 +135,10 @@ const OurResourcesPage = () => {
       id: "resignation-letter",
       title: "Resignation Letter",
       pdfs: [
+        { name: "AVC Resignation letterAVC Resignation letter", filename: "AVC Resignation letter.pdf", path: "/documents/resignation-letter/AVC Resignation letter.pdf" },
         { name: "Resignation Letter of Mr. Durga Prasad Subramanyam Anapindi - 14th May 2024", filename: "Resignation-Letter-of-Mr-Durga-Prasad-Subramanyam-Anapindi_14th-May-2024.pdf", path: "/documents/resignation-letter/Resignation-Letter-of-Mr-Durga-Prasad-Subramanyam-Anapindi_14th-May-2024.pdf" },
         { name: "Resignation Letter of Mr. Kokkonda Subrahmaniyam - 18th July 2024", filename: "Resignation-Letter-of-Mr-Kokkonda-Subrahmaniyam_18th-July-2024.pdf", path: "/documents/resignation-letter/Resignation-Letter-of-Mr-Kokkonda-Subrahmaniyam_18th-July-2024.pdf" },
-        { name: "Cessation Letter of Mr. Manish Panchal - 31st March 2026", filename: "Cessation-Letter-of-Mr-Manish-Panchal-31st-March-2026.pdf", path: "/documents/resignation-letter/Cessation-Letter-of-Mr-Manish-Panchal-31st-March-2026.pdf" }
+        { name: "Cessation Letter of Mr. Manish Panchal - 31st March 2026", filename: "Cessation-Letter-of-Mr-Manish-Panchal-31st-March-2026.pdf", path: "/documents/resignation-letter/Cessation-Letter-of-Mr-Manish-Panchal-31st-March-2026.pdf" },
       ]
     }
   ];
